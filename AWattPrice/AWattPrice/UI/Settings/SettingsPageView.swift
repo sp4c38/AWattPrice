@@ -194,8 +194,110 @@ private struct SettingsMadeWithLoveView: View {
     }
 }
 
+private struct VATSettingRow: View {
+    @EnvironmentObject private var settingsManager: SettingsManager
+    @EnvironmentObject private var notificationService: NotificationService
+    @EnvironmentObject private var energyDataService: EnergyDataService
+
+    @State private var isSaving = false
+    @State private var uploadFailed = false
+
+    static func isAvailable(for setting: Setting) -> Bool {
+        setting.marketArea.vatPercentText != nil
+    }
+
+    private var taxEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { settingsManager.setting.taxEnabled },
+            set: { isEnabled in
+                Task { await setTaxEnabled(isEnabled) }
+            }
+        )
+    }
+
+    private var subtitle: String {
+        let setting = settingsManager.setting
+        guard setting.taxEnabled, let vatPercentText = setting.marketArea.vatPercentText else {
+            return "Prices are shown without VAT.".localized()
+        }
+        return String(format: "Prices include %@ VAT.".localized(), vatPercentText)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                Image(systemName: "percent")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .frame(width: 40, height: 40)
+                    .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("VAT".localized())
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer()
+
+                if isSaving {
+                    ProgressView()
+                        .scaleEffect(0.85)
+                } else {
+                    Toggle("VAT".localized(), isOn: taxEnabledBinding)
+                        .labelsHidden()
+                        .tint(.orange)
+                }
+            }
+
+            if uploadFailed {
+                Text("VAT setting could not be saved to the server. Your previous setting was restored.".localized())
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AppTheme.error)
+            }
+        }
+    }
+
+    @MainActor
+    private func setTaxEnabled(_ isEnabled: Bool) async {
+        let setting = settingsManager.setting
+        guard isSaving == false, setting.taxEnabled != isEnabled else { return }
+
+        uploadFailed = false
+        let previousValue = setting.taxEnabled
+        setting.taxEnabled = isEnabled
+
+        // Notifications are computed on the server, so it needs the new setting too.
+        if notificationService.wantToReceiveAnyNotification(setting: setting) {
+            isSaving = true
+            defer { isSaving = false }
+
+            do {
+                _ = try await notificationService.changeNotificationConfiguration(
+                    NotificationConfiguration.create(nil, setting),
+                    setting
+                )
+            } catch {
+                print("Failed to update notification configuration: \(error)")
+                setting.taxEnabled = previousValue
+                uploadFailed = true
+                return
+            }
+        }
+
+        settingsManager.saveChanges()
+        energyDataService.energyData?.computeValues(with: setting.pricingConfiguration)
+    }
+}
+
 struct SettingsPageView: View {
     @EnvironmentObject private var proSupporterStore: ProSupporterStore
+    @EnvironmentObject private var settingsManager: SettingsManager
 
     let onPresentProPaywall: () -> Void
 
@@ -215,6 +317,13 @@ struct SettingsPageView: View {
                             RegionView()
 
                             Divider()
+
+                            if proSupporterStore.hasPro == false, VATSettingRow.isAvailable(for: settingsManager.setting) {
+                                // Pro users toggle VAT in Price Add-ons, where it can be reordered.
+                                VATSettingRow()
+
+                                Divider()
+                            }
 
                             if proSupporterStore.hasPro {
                                 SettingsDestinationRow(

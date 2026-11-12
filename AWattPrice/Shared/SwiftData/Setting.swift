@@ -17,6 +17,35 @@ struct PricingConfiguration: Sendable {
     let marketArea: MarketArea
 }
 
+extension PricingConfiguration {
+    /// Whether VAT is actually added to the shown prices (enabled and known for the market area).
+    var appliesTax: Bool {
+        orderedAddOns.contains { $0.kind == .tax } && marketArea.vatPercentText != nil
+    }
+
+    var hasNonTaxAddOns: Bool {
+        orderedAddOns.contains { $0.kind != .tax }
+    }
+
+    /// Short note on what the shown prices include, e.g. "incl. 20 % VAT".
+    var priceInclusionNote: String? {
+        if appliesTax, let vatPercentText = marketArea.vatPercentText {
+            let format = hasNonTaxAddOns
+                ? NSLocalizedString("incl. %@ VAT and add-ons", comment: "Price note")
+                : NSLocalizedString("incl. %@ VAT", comment: "Price note")
+            return String(format: format, vatPercentText)
+        }
+
+        if marketArea.vatPercentText != nil {
+            return hasNonTaxAddOns
+                ? NSLocalizedString("excl. VAT, incl. add-ons", comment: "Price note")
+                : NSLocalizedString("excl. VAT", comment: "Price note")
+        }
+
+        return hasNonTaxAddOns ? NSLocalizedString("incl. add-ons", comment: "Price note") : nil
+    }
+}
+
 enum PriceAddOnKind: String, CaseIterable, Codable, Hashable, Sendable {
     case tax
     case fixed

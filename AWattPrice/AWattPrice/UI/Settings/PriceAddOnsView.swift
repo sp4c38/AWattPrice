@@ -157,7 +157,13 @@ private struct PriceAddOnsDraft: Equatable {
         case .tax:
             PriceFormulaTerm.percentage("VAT".localized(), tint: kind.tint, id: kind.rawValue)
         case .fixed:
-            PriceFormulaTerm.price(fixedPriceAddOn.priceAddOnSummaryText, unit: "ct/kWh", tint: kind.tint, id: kind.rawValue)
+            PriceFormulaTerm.price(
+                abs(fixedPriceAddOn).priceAddOnSummaryText,
+                unit: "ct/kWh",
+                tint: kind.tint,
+                id: kind.rawValue,
+                isNegative: fixedPriceAddOn < 0
+            )
         case .percentage:
             PriceFormulaTerm.percentage(percentagePriceAddOn.percentageText, tint: kind.tint, id: kind.rawValue)
         case .monthly:
@@ -333,6 +339,8 @@ private struct PriceModelInputRow: View {
     @Binding var value: Double
     let isInputActive: FocusState<Bool>.Binding
     let activeTint: Color?
+    /// Shows a +/− button, because the decimal pad has no minus key.
+    let allowsNegativeValues: Bool
     @State private var text: String
 
     init(
@@ -341,7 +349,8 @@ private struct PriceModelInputRow: View {
         unit: String,
         value: Binding<Double>,
         isInputActive: FocusState<Bool>.Binding,
-        activeTint: Color? = nil
+        activeTint: Color? = nil,
+        allowsNegativeValues: Bool = false
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -349,6 +358,7 @@ private struct PriceModelInputRow: View {
         self._value = value
         self.isInputActive = isInputActive
         self.activeTint = activeTint
+        self.allowsNegativeValues = allowsNegativeValues
         self._text = State(initialValue: Self.text(for: value.wrappedValue, unit: unit))
     }
 
@@ -365,6 +375,7 @@ private struct PriceModelInputRow: View {
     }
 
     private static func text(for value: Double, unit: String) -> String {
+        let value = value == 0 ? 0 : value // avoid showing "-0,00"
         if unit == "kWh/year" {
             value.formatted(.number.precision(.fractionLength(0)))
         } else {
@@ -411,6 +422,15 @@ private struct PriceModelInputRow: View {
         text = Self.text(for: value, unit: unit)
     }
 
+    private func toggleSign() {
+        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedText.hasPrefix("-") {
+            text = String(trimmedText.dropFirst())
+        } else {
+            text = "-" + trimmedText
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
@@ -426,6 +446,22 @@ private struct PriceModelInputRow: View {
             }
 
             HStack(spacing: 12) {
+                if allowsNegativeValues {
+                    Button(action: toggleSign) {
+                        Image(systemName: "plus.forwardslash.minus")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(value < 0 ? (activeTint ?? .primary) : .secondary)
+                            .frame(width: 34, height: 34)
+                            .background(
+                                Circle()
+                                    .fill(AppTheme.subtleFill(activeTint ?? .secondary, for: colorScheme))
+                            )
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Switch between positive and negative value".localized())
+                }
+
                 TextField(placeholder, text: $text)
                     .keyboardType(.decimalPad)
                     .focused(isInputActive)
@@ -474,13 +510,15 @@ private struct PriceFormulaTerm: Identifiable {
     let value: String?
     let unit: String?
     let tint: Color?
+    /// Negative terms show "−" as operator and their absolute value.
+    var isNegative = false
 
     static func text(_ title: String, id: String) -> PriceFormulaTerm {
         PriceFormulaTerm(id: id, title: title, value: nil, unit: nil, tint: nil)
     }
 
-    static func price(_ value: String, unit: String, tint: Color, id: String) -> PriceFormulaTerm {
-        PriceFormulaTerm(id: id, title: nil, value: value, unit: unit, tint: tint)
+    static func price(_ value: String, unit: String, tint: Color, id: String, isNegative: Bool = false) -> PriceFormulaTerm {
+        PriceFormulaTerm(id: id, title: nil, value: value, unit: unit, tint: tint, isNegative: isNegative)
     }
 
     static func percentage(_ value: String, tint: Color, id: String) -> PriceFormulaTerm {
@@ -544,7 +582,7 @@ private struct PriceFormulaView: View {
 
             ForEach(Array(formulaTerms.dropFirst()), id: \.id) { term in
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    PriceFormulaOperator(text: "+")
+                    PriceFormulaOperator(text: term.isNegative ? "−" : "+")
                     PriceFormulaTermView(term: term)
                 }
                 .fixedSize()
@@ -769,11 +807,12 @@ struct PriceAddOnsView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     PriceModelInputRow(
                         title: "Fixed Add-on",
-                        subtitle: nil,
+                        subtitle: "Negative values lower the price, e.g. for feed-in tariffs.",
                         unit: "ct/kWh",
                         value: $viewModel.draft.fixedPriceAddOn,
                         isInputActive: $isInputActive,
-                        activeTint: viewModel.draft.fixedPriceAddOn.isActivePriceComponent ? .green : nil
+                        activeTint: viewModel.draft.fixedPriceAddOn.isActivePriceComponent ? .green : nil,
+                        allowsNegativeValues: true
                     )
                 }
             case .percentage:

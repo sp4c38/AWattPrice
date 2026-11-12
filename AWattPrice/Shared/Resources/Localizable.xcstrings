@@ -1,6 +1,38 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Negative values lower the price, e.g. for feed-in tariffs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative Werte senken den Preis, z. B. für Einspeisetarife."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative values lower the price, e.g. for feed-in tariffs."
+          }
+        }
+      }
+    },
+    "Switch between positive and negative value" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischen positivem und negativem Wert wechseln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch between positive and negative value"
+          }
+        }
+      }
+    },
     "·" : {
       "localizations" : {
         "de" : {

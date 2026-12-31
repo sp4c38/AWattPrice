@@ -91,8 +91,6 @@ private struct CheapestTimeMetricCardData: Identifiable {
 }
 
 private struct CheapestTimeResultContent: View {
-    @EnvironmentObject private var settingsManager: SettingsManager
-
     let result: HourPair
 
     // Only drives the "Starts In" countdown text below; the result itself is
@@ -214,17 +212,9 @@ private struct CheapestTimeResultContent: View {
 
                         Spacer()
 
-                        VStack(alignment: .trailing, spacing: 1) {
-                            Text("ct/kWh".localized())
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-
-                            if let priceInclusionNote = settingsManager.setting.pricingConfiguration.priceInclusionNote {
-                                Text(priceInclusionNote)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
+                        Text("ct/kWh".localized())
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
 
                     VStack(alignment: .leading, spacing: 10) {

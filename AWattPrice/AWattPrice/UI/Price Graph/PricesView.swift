@@ -200,8 +200,6 @@ struct PricesView: View {
                     statusRow
 
                     if hasVisiblePriceData {
-                        priceInclusionNote
-
                         graph
                     } else if dataMode == .history {
                         historyUnavailableView
@@ -248,26 +246,6 @@ struct PricesView: View {
             .padding(.trailing, PricesLayout.graphTrailingPadding)
             .padding(.bottom, PricesLayout.graphBottomPadding)
             .padding(.top, PricesLayout.graphTopPadding)
-    }
-
-    /// Makes clear whether the shown prices include VAT and add-ons (users compare them with net spot prices).
-    @ViewBuilder
-    private var priceInclusionNote: some View {
-        let displayedPricingConfiguration = temporarilyShowsPricesWithoutFees
-            ? pricingConfigurationWithoutFees
-            : pricingConfiguration
-
-        if let note = displayedPricingConfiguration.priceInclusionNote {
-            Text(note)
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, PricesLayout.graphTrailingPadding)
-                .transaction { transaction in
-                    transaction.animation = nil
-                }
-        }
     }
 
     private var statusRow: some View {

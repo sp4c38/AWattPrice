@@ -1742,40 +1742,6 @@
         }
       }
     },
-    "excl. VAT" : {
-      "comment" : "Price note",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ohne MwSt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "excl. VAT"
-          }
-        }
-      }
-    },
-    "excl. VAT, incl. add-ons" : {
-      "comment" : "Price note",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ohne MwSt., inkl. Aufschlägen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "excl. VAT, incl. add-ons"
-          }
-        }
-      }
-    },
     "Expensive" : {
       "comment" : "High-price distribution category",
       "extractionState" : "stale",
@@ -2360,57 +2326,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In the 60-minute view, pressing an hourly price enlarges it instead of showing the four 15-minute prices."
-          }
-        }
-      }
-    },
-    "incl. %@ VAT" : {
-      "comment" : "Price note",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "inkl. %@ MwSt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "incl. %@ VAT"
-          }
-        }
-      }
-    },
-    "incl. %@ VAT and add-ons" : {
-      "comment" : "Price note",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "inkl. %@ MwSt. und Aufschlägen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "incl. %@ VAT and add-ons"
-          }
-        }
-      }
-    },
-    "incl. add-ons" : {
-      "comment" : "Price note",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "inkl. Aufschlägen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "incl. add-ons"
           }
         }
       }

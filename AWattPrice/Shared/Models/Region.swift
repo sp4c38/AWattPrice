@@ -26,12 +26,6 @@ struct MarketArea: Codable, Hashable, Identifiable {
 
     var id: String { key }
 
-    /// Localized VAT rate of this market area, e.g. "20 %". Nil if no VAT rate is known.
-    var vatPercentText: String? {
-        guard let taxMultiplier, taxMultiplier > 1 else { return nil }
-        return (taxMultiplier - 1).formatted(.percent.precision(.fractionLength(0 ... 1)))
-    }
-
     var localizedDisplayName: String {
         switch key {
         case "DE-LU":

@@ -396,6 +396,7 @@
     },
     "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly." : {
       "comment" : "SwiftUI literal",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -413,6 +414,7 @@
     },
     "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly." : {
       "comment" : "SwiftUI literal",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

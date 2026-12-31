@@ -283,10 +283,7 @@ private class PriceAddOnsViewModel: ObservableObject {
         settingsManager.setting.annualConsumptionKWh = draftToSave.annualConsumptionKWh
         settingsManager.setting.orderedPriceAddOnKinds = draftToSave.addOnOrder
 
-        var notificationConfiguration = NotificationConfiguration.create(nil, settingsManager.setting)
-        notificationConfiguration.general.baseFee = draftToSave.totalPriceAddOn
-        notificationConfiguration.general.percentageAddOn = draftToSave.percentagePriceAddOn
-        notificationConfiguration.general.tax = draftToSave.taxEnabled
+        let notificationConfiguration = NotificationConfiguration.create(nil, settingsManager.setting)
 
         if needsServerSave == false {
             settingsManager.saveChanges()
@@ -535,11 +532,14 @@ private struct PriceFormulaOperator: View {
 
 private struct PriceFormulaView: View {
     let draft: PriceAddOnsDraft
+    let hasPro: Bool
 
     private var formulaTerms: [PriceFormulaTerm] {
         var terms = [PriceFormulaTerm.text("Market price", id: "market-price")]
 
-        terms.append(contentsOf: draft.activeAddOnKinds.map { draft.formulaTerm(for: $0) })
+        // Without Pro only VAT is applied, even if other add-ons are still stored.
+        let appliedAddOnKinds = draft.activeAddOnKinds.filter { hasPro || $0 == .tax }
+        terms.append(contentsOf: appliedAddOnKinds.map { draft.formulaTerm(for: $0) })
 
         return terms
     }
@@ -736,7 +736,7 @@ struct PriceAddOnsView: View {
                             .foregroundStyle(.secondary)
 
                         VStack(alignment: .leading, spacing: 12) {
-                            PriceFormulaView(draft: viewModel.draft)
+                            PriceFormulaView(draft: viewModel.draft, hasPro: proSupporterStore.hasPro)
                         }
 
                         if viewModel.uploadFailed {

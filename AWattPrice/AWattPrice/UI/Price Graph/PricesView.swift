@@ -78,9 +78,7 @@ struct PricesView: View {
     }
 
     private var hasConfiguredFees: Bool {
-        settingsManager.setting.baseFeePrice != 0
-            || settingsManager.setting.percentagePriceAddOn != 0
-            || settingsManager.setting.monthlyFixedCost != 0
+        proSupporterStore.hasPro && settingsManager.setting.hasStoredProAddOns
     }
 
     private var pricingConfigurationWithoutFees: PricingConfiguration {

@@ -37,6 +37,21 @@ struct GeneralNotificationConfiguration: Encodable {
     }
 }
 
+extension GeneralNotificationConfiguration {
+    /// Sends add-ons that need Pro as 0 if Pro isn't active, see `Setting.pricingConfiguration(hasPro:)`.
+    init(setting: Setting, hasPro: Bool = ProSupporterEntitlementStore.hasPro) {
+        self.init(
+            marketArea: setting.marketArea,
+            tax: setting.taxEnabled,
+            baseFee: hasPro ? setting.totalPriceAddOn : 0,
+            percentageAddOn: hasPro ? setting.percentagePriceAddOn : 0,
+            fixedAddOn: hasPro ? setting.baseFeePrice : 0,
+            monthlyFixedCostAddOn: hasPro ? setting.monthlyFixedCostPrice : 0,
+            addOnOrder: setting.orderedPriceAddOnKinds
+        )
+    }
+}
+
 struct PriceBelowNotificationNotificationConfiguration: Encodable {
     var active: Bool
     var threshold: Double?
@@ -98,25 +113,22 @@ struct NotificationConfiguration: Encodable {
     var general: GeneralNotificationConfiguration
     var rules: NotificationRulesConfiguration
     
-    static func create(_ token: String?, _ setting: Setting) -> NotificationConfiguration {
-        let general = GeneralNotificationConfiguration(
-            marketArea: setting.marketArea,
-            tax: setting.taxEnabled,
-            baseFee: setting.totalPriceAddOn,
-            percentageAddOn: setting.percentagePriceAddOn,
-            fixedAddOn: setting.baseFeePrice,
-            monthlyFixedCostAddOn: setting.monthlyFixedCostPrice,
-            addOnOrder: setting.orderedPriceAddOnKinds
-        )
+    /// Without Pro all notifications are sent as disabled, while the user's choices stay stored in `Setting`.
+    static func create(
+        _ token: String?,
+        _ setting: Setting,
+        hasPro: Bool = ProSupporterEntitlementStore.hasPro
+    ) -> NotificationConfiguration {
+        let general = GeneralNotificationConfiguration(setting: setting, hasPro: hasPro)
         let priceBelowNotification = PriceBelowNotificationNotificationConfiguration(
-            active: setting.priceDropsBelowEnabled,
-            threshold: setting.priceDropsBelowEnabled ? setting.priceDropsBelowThreshold : nil
+            active: hasPro && setting.priceDropsBelowEnabled,
+            threshold: hasPro && setting.priceDropsBelowEnabled ? setting.priceDropsBelowThreshold : nil
         )
         let priceAboveNotification = PriceAboveNotificationConfiguration(
-            active: setting.priceRisesAboveEnabled,
-            threshold: setting.priceRisesAboveEnabled ? setting.priceRisesAboveThreshold : nil
+            active: hasPro && setting.priceRisesAboveEnabled,
+            threshold: hasPro && setting.priceRisesAboveEnabled ? setting.priceRisesAboveThreshold : nil
         )
-        let dailySummaryNotification = DailySummaryNotificationConfiguration(active: setting.dailySummaryEnabled)
+        let dailySummaryNotification = DailySummaryNotificationConfiguration(active: hasPro && setting.dailySummaryEnabled)
         let rules = NotificationRulesConfiguration(
             priceBelow: priceBelowNotification,
             priceAbove: priceAboveNotification,

@@ -44,7 +44,7 @@ final class APIClientTests: XCTestCase {
         setting.priceAddOnOrder = "fixed,percentage,tax,monthly"
         let request = try APIClient.createPriceStatisticsRequest(
             marketArea: .germanyLuxembourg,
-            body: PriceStatisticsRequestBody(pricingConfiguration: setting.pricingConfiguration)
+            body: PriceStatisticsRequestBody(pricingConfiguration: setting.pricingConfiguration(hasPro: true))
         )
         let payload = try XCTUnwrap(
             JSONSerialization.jsonObject(with: try XCTUnwrap(request.urlRequest.httpBody)) as? [String: Any]

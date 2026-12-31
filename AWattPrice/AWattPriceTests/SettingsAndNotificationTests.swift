@@ -40,6 +40,52 @@ final class SettingsAndNotificationTests: XCTestCase {
         XCTAssertEqual(setting.orderedPriceAddOns[3].value, 7, accuracy: 0.0001)
     }
 
+    func testNotificationsAreDisabledButKeptWithoutPro() {
+        let setting = Setting()
+        setting.priceDropsBelowEnabled = true
+        setting.priceDropsBelowThreshold = 10
+        setting.dailySummaryEnabled = true
+
+        let withoutPro = NotificationConfiguration.create("token-1", setting, hasPro: false).rules
+        XCTAssertFalse(withoutPro.priceBelow.active)
+        XCTAssertNil(withoutPro.priceBelow.threshold)
+        XCTAssertFalse(withoutPro.dailySummary.active)
+
+        let withPro = NotificationConfiguration.create("token-1", setting, hasPro: true).rules
+        XCTAssertTrue(withPro.priceBelow.active)
+        XCTAssertEqual(withPro.priceBelow.threshold, 10)
+        XCTAssertTrue(withPro.dailySummary.active)
+    }
+
+    func testProAddOnsAreIgnoredButKeptWithoutPro() throws {
+        let setting = Setting()
+        setting.baseFeePrice = 2
+        setting.percentagePriceAddOn = 10
+        setting.monthlyFixedCost = 12
+        setting.annualConsumptionKWh = 2_400
+
+        let withoutPro = setting.pricingConfiguration(hasPro: false)
+        XCTAssertEqual(withoutPro.orderedAddOns.map(\.kind), [.tax])
+        XCTAssertEqual(withoutPro.fixedPriceAddOn, 0)
+        XCTAssertEqual(withoutPro.percentagePriceAddOn, 0)
+
+        let general = NotificationConfiguration.create("token-1", setting, hasPro: false).general
+        XCTAssertEqual(general.tax, true)
+        XCTAssertEqual(general.baseFee, 0)
+        XCTAssertEqual(general.fixedAddOn, 0)
+        XCTAssertEqual(general.percentageAddOn, 0)
+        XCTAssertEqual(general.monthlyFixedCostAddOn, 0)
+
+        // The stored values must survive, so nothing is lost if Pro is only temporarily not recognized.
+        XCTAssertEqual(
+            setting.pricingConfiguration(hasPro: true).orderedAddOns.map(\.kind),
+            [.tax, .fixed, .percentage, .monthly]
+        )
+        XCTAssertEqual(setting.baseFeePrice, 2)
+        XCTAssertEqual(setting.percentagePriceAddOn, 10)
+        XCTAssertEqual(setting.monthlyFixedCost, 12)
+    }
+
     func testActiveNotificationRuleCountReflectsEnabledRules() {
         let setting = Setting()
         setting.priceDropsBelowEnabled = true
@@ -73,7 +119,7 @@ final class SettingsAndNotificationTests: XCTestCase {
         setting.priceRisesAboveThreshold = 50
         setting.dailySummaryEnabled = true
 
-        let configuration = NotificationConfiguration.create("token-1", setting)
+        let configuration = NotificationConfiguration.create("token-1", setting, hasPro: true)
         let payload = try JSONSerialization.jsonObject(with: JSONEncoder().encode(configuration)) as? [String: Any]
         let general = try XCTUnwrap(payload?["general"] as? [String: Any])
         let rules = try XCTUnwrap(payload?["rules"] as? [String: Any])

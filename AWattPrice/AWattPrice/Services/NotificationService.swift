@@ -113,6 +113,28 @@ class NotificationService: ObservableObject {
         setting.priceDropsBelowEnabled || setting.priceRisesAboveEnabled || setting.dailySummaryEnabled
     }
     
+    /// The server doesn't know about Pro. When Pro ends, this turns the notifications off there, and when Pro is back
+    /// it uploads the stored notifications and add-ons again. If the upload fails, the next call tries again.
+    func syncProStatus(setting: Setting, hasPro: Bool) async {
+        let syncedHasProKey = "notificationsSyncedHasPro"
+        // Before this was tracked, everything was uploaded as if Pro was active.
+        let syncedHasPro = UserDefaults.standard.object(forKey: syncedHasProKey) as? Bool ?? true
+
+        guard
+            syncedHasPro != hasPro,
+            wantToReceiveAnyNotification(setting: setting),
+            accessState == .granted // never ask for notification access from here
+        else { return }
+
+        do {
+            let configuration = NotificationConfiguration.create(nil, setting, hasPro: hasPro)
+            guard try await changeNotificationConfiguration(configuration, setting) != nil else { return }
+            UserDefaults.standard.set(hasPro, forKey: syncedHasProKey)
+        } catch {
+            print("Failed to sync the Pro status with the server: \(error)")
+        }
+    }
+
     /// Configure notifications with the provided configuration
     /// Returns the server response data if successful, nil if no upload was needed or access wasn't granted
     func changeNotificationConfiguration(_ notificationConfiguration: NotificationConfiguration, _ setting: Setting) async throws -> (data: Data, response: URLResponse)? {

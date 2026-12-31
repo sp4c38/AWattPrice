@@ -69,12 +69,23 @@ public class Setting {
         baseFeePrice + monthlyFixedCostPrice
     }
 
+    /// Whether any add-on that needs Pro is stored, no matter if Pro is active.
+    var hasStoredProAddOns: Bool {
+        baseFeePrice != 0 || percentagePriceAddOn != 0 || monthlyFixedCost != 0
+    }
+
     var pricingConfiguration: PricingConfiguration {
+        pricingConfiguration(hasPro: ProSupporterEntitlementStore.hasPro)
+    }
+
+    /// All add-ons except VAT need Pro. Without Pro the stored values are ignored, but never deleted:
+    /// if Pro is wrongly reported as inactive, paying users get their add-ons back once it is recognized again.
+    func pricingConfiguration(hasPro: Bool) -> PricingConfiguration {
         PricingConfiguration(
-            fixedPriceAddOn: totalPriceAddOn,
-            percentagePriceAddOn: percentagePriceAddOn,
+            fixedPriceAddOn: hasPro ? totalPriceAddOn : 0,
+            percentagePriceAddOn: hasPro ? percentagePriceAddOn : 0,
             taxEnabled: taxEnabled,
-            orderedAddOns: orderedPriceAddOns,
+            orderedAddOns: hasPro ? orderedPriceAddOns : orderedPriceAddOns.filter { $0.kind == .tax },
             marketArea: marketArea
         )
     }

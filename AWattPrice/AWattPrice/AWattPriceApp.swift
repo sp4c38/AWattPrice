@@ -203,6 +203,11 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             guard newPhase == .active else { return }
             refreshAppData()
+
+            // Notices ended or renewed subscriptions even if the app stays open in the background for days.
+            Task {
+                await proSupporterStore.refreshPurchasedProducts()
+            }
         }
         .onChange(of: settingsManager.setting.onboarded) { _, onboarded in
             guard onboarded else { return }
@@ -210,6 +215,14 @@ struct ContentView: View {
         }
         .onAppear {
             refreshAppData()
+        }
+        .onChange(of: proSupporterStore.hasPro) { _, hasPro in
+            let setting = settingsManager.setting
+            energyDataService.energyData?.computeValues(with: setting.pricingConfiguration(hasPro: hasPro))
+
+            Task {
+                await notificationService.syncProStatus(setting: setting, hasPro: hasPro)
+            }
         }
         .onReceive(foregroundRefreshTimer) { _ in
             guard scenePhase == .active else { return }
@@ -258,6 +271,10 @@ struct ContentView: View {
 
         Task {
             await notificationService.updateAccessStates()
+            await notificationService.syncProStatus(
+                setting: settingsManager.setting,
+                hasPro: proSupporterStore.hasPro
+            )
         }
 
         energyDataService.download(setting: settingsManager.setting)

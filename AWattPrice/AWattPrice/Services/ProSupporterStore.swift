@@ -332,8 +332,9 @@ final class ProSupporterStore: ObservableObject {
         let verifiedHasPro = productIdentifiers.isDisjoint(
             with: Set(ProSupporterPlan.productIdentifiers)
         ) == false
-        hasPro = verifiedHasPro
+        // Persist first, because prices are recalculated from the stored status as soon as hasPro changes.
         ProSupporterEntitlementStore.setHasPro(verifiedHasPro)
+        hasPro = verifiedHasPro
     }
 
     private func activeProProductIdentifier(from transaction: Transaction, source: String) -> String? {

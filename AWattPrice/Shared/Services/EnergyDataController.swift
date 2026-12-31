@@ -639,16 +639,23 @@ class EnergyDataService: ObservableObject {
             }
 
             do {
-                var newEnergyData = try await EnergyData.download(marketArea: pricingConfiguration.marketArea)
-                newEnergyData.computeValues(with: pricingConfiguration)
-                let processedEnergyData = newEnergyData
-                let widgetSnapshot = WidgetPriceSnapshot(
-                    createdAt: Date(),
-                    marketAreaName: marketAreaName,
-                    points: processedEnergyData.currentPrices.map(WidgetPricePoint.init(pricePoint:))
-                )
-                
+                let newEnergyData = try await EnergyData.download(marketArea: pricingConfiguration.marketArea)
+
                 await MainActor.run {
+                    // Add-ons or the Pro status may have changed during the download.
+                    let latestConfiguration = setting.pricingConfiguration
+                    var processedEnergyData = newEnergyData
+                    processedEnergyData.computeValues(
+                        with: latestConfiguration.marketArea.key == requestedMarketAreaKey
+                            ? latestConfiguration
+                            : pricingConfiguration
+                    )
+                    let widgetSnapshot = WidgetPriceSnapshot(
+                        createdAt: Date(),
+                        marketAreaName: marketAreaName,
+                        points: processedEnergyData.currentPrices.map(WidgetPricePoint.init(pricePoint:))
+                    )
+
                     self.energyData = processedEnergyData
                     widgetSnapshot.cache()
                     AWattPriceWidgetTimelines.reloadAll()

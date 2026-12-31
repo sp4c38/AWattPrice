@@ -316,15 +316,7 @@ class NotificationSettingViewModel: ObservableObject {
     }
 
     private func notificationConfiguration(for draft: NotificationDraft, token: String?) -> NotificationConfiguration {
-        let general = GeneralNotificationConfiguration(
-            marketArea: settingsManager.setting.marketArea,
-            tax: settingsManager.setting.taxEnabled,
-            baseFee: settingsManager.setting.totalPriceAddOn,
-            percentageAddOn: settingsManager.setting.percentagePriceAddOn,
-            fixedAddOn: settingsManager.setting.baseFeePrice,
-            monthlyFixedCostAddOn: settingsManager.setting.monthlyFixedCostPrice,
-            addOnOrder: settingsManager.setting.orderedPriceAddOnKinds
-        )
+        let general = GeneralNotificationConfiguration(setting: settingsManager.setting)
         let rules = NotificationRulesConfiguration(
             priceBelow: PriceBelowNotificationNotificationConfiguration(
                 active: draft.priceBelowEnabled,

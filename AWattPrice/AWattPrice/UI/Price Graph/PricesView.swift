@@ -328,7 +328,11 @@ struct PricesView: View {
         )
 
         return Button {
-            guard let date else { return }
+            guard let date else {
+                // The upcoming prices follow after today.
+                resetToCurrentPrices()
+                return
+            }
             if date == PriceHistoryDateOptions.today(for: pricingConfiguration.marketArea) {
                 selectToday()
             } else {
@@ -341,8 +345,7 @@ struct PricesView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(date == nil)
-        .accessibilityLabel(accessibilityLabel)
+        .accessibilityLabel(date == nil ? "Upcoming (default)" : accessibilityLabel)
     }
 
     private var historyDateLabel: some View {

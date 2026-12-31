@@ -394,6 +394,23 @@
         }
       }
     },
+    "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly." : {
+      "comment" : "SwiftUI literal",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60m (empfohlen): Bessere Lesbarkeit durch stündliche Durchschnittswerte.\n\n15m: Alle Preispunkte direkt anzeigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly."
+          }
+        }
+      }
+    },
     "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly." : {
       "comment" : "SwiftUI literal",
       "localizations" : {

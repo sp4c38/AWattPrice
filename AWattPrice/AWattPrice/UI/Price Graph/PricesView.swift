@@ -279,7 +279,12 @@ struct PricesView: View {
         .alert("", isPresented: $showsDisplayIntervalInfo) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly.")
+            // With enlarged hourly prices, tapping an hour doesn't show the 15-minute prices.
+            Text(
+                enlargeHourlyPricesOnInteraction
+                    ? "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly."
+                    : "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly."
+            )
         }
     }
 

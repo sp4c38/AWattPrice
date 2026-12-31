@@ -195,8 +195,8 @@ private struct EnergyPriceGraphLayout {
     }
 
     func index(at locationY: CGFloat) -> Int? {
-        let plotY = locationY - Self.axisHeight - Self.plotTopPadding
-        guard plotY >= 0, plotY <= plotHeight else { return nil }
+        let plotY = max(locationY - Self.axisHeight - Self.plotTopPadding, 0)
+        guard locationY >= EnergyPriceGraph.headerHeight, plotY <= plotHeight else { return nil }
 
         var rowMinY: CGFloat = 0
 
@@ -707,8 +707,10 @@ private struct TimelineRowTransitionModifier: ViewModifier {
 
 /// The graph drawn on the prices screen displaying the price for each upcoming hour.
 struct EnergyPriceGraph: View {
-    /// The height of the axis and the space below it, where touches don't select prices.
-    static let headerHeight = EnergyPriceGraphLayout.axisHeight + EnergyPriceGraphLayout.plotTopPadding
+    /// The upper part of the axis, where touches don't select prices.
+    ///
+    /// Touches below it already select the first price, so that it is as easy to reach as the others.
+    static let headerHeight = EnergyPriceGraphLayout.axisHeight / 2
 
     private static let minimumHapticInterval: TimeInterval = 0.035
 

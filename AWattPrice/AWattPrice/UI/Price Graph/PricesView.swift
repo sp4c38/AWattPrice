@@ -70,14 +70,16 @@ private struct DayDragGesture: UIGestureRecognizerRepresentable {
             self.converter = converter
         }
 
+        func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let maximumStartY else { return true }
+            return converter.convert(globalPoint: touch.location(in: nil)).y <= maximumStartY
+        }
+
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let recognizer = gestureRecognizer as? UIPanGestureRecognizer else { return false }
 
             let velocity = recognizer.velocity(in: recognizer.view)
-            guard abs(velocity.y) > abs(velocity.x) else { return false }
-            guard let maximumStartY else { return true }
-
-            return converter.localLocation.y - recognizer.translation(in: recognizer.view).y <= maximumStartY
+            return abs(velocity.y) > abs(velocity.x)
         }
 
         func gestureRecognizer(

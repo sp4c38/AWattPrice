@@ -297,10 +297,12 @@ struct PricesView: View {
             historyDayButton(dayOffset: -1, systemImage: "chevron.left", accessibilityLabel: "Previous day")
 
             historySelectionMenu {
-                HStack(spacing: 4) {
-                    historyModeIcon
+                ZStack {
+                    // Reserves the width of the longest date, so that the arrows stay in place.
+                    historyDateLabel(widestHistoryDateTitle)
+                        .hidden()
 
-                    selectedHistoryDateLabel
+                    historyDateLabel(selectedHistoryDateTitle)
                 }
                 .padding(.vertical, 8)
                 .padding(.horizontal, 4)
@@ -351,15 +353,11 @@ struct PricesView: View {
         .accessibilityLabel(accessibilityLabel)
     }
 
-    private var selectedHistoryDateLabel: some View {
-        ZStack(alignment: .leading) {
-            Text(widestHistoryDateTitle)
-                .font(.fCaption)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .hidden()
+    private func historyDateLabel(_ title: String) -> some View {
+        HStack(spacing: 4) {
+            historyModeIcon
 
-            Text(selectedHistoryDateTitle)
+            Text(title)
                 .font(.fCaption)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)

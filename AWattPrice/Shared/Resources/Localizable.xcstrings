@@ -1,166 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "excl. VAT" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ohne MwSt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "excl. VAT"
-          }
-        }
-      }
-    },
-    "excl. VAT, incl. add-ons" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ohne MwSt., inkl. Aufschlägen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "excl. VAT, incl. add-ons"
-          }
-        }
-      }
-    },
-    "incl. %@ VAT" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "inkl. %@ MwSt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "incl. %@ VAT"
-          }
-        }
-      }
-    },
-    "incl. %@ VAT and add-ons" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "inkl. %@ MwSt. und Aufschlägen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "incl. %@ VAT and add-ons"
-          }
-        }
-      }
-    },
-    "incl. add-ons" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "inkl. Aufschlägen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "incl. add-ons"
-          }
-        }
-      }
-    },
-    "Negative values lower the price, e.g. for feed-in tariffs." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative Werte senken den Preis, z. B. für Einspeisetarife."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative values lower the price, e.g. for feed-in tariffs."
-          }
-        }
-      }
-    },
-    "Prices are shown without VAT." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preise werden ohne MwSt. angezeigt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prices are shown without VAT."
-          }
-        }
-      }
-    },
-    "Prices include %@ VAT." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preise enthalten %@ MwSt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prices include %@ VAT."
-          }
-        }
-      }
-    },
-    "Switch between positive and negative value" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zwischen positivem und negativem Wert wechseln"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switch between positive and negative value"
-          }
-        }
-      }
-    },
-    "VAT setting could not be saved to the server. Your previous setting was restored." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die MwSt.-Einstellung konnte nicht auf dem Server gespeichert werden. Die vorherige Einstellung wurde wiederhergestellt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT setting could not be saved to the server. Your previous setting was restored."
-          }
-        }
-      }
-    },
     "·" : {
       "localizations" : {
         "de" : {
@@ -1902,6 +1742,40 @@
         }
       }
     },
+    "excl. VAT" : {
+      "comment" : "Price note",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ohne MwSt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "excl. VAT"
+          }
+        }
+      }
+    },
+    "excl. VAT, incl. add-ons" : {
+      "comment" : "Price note",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ohne MwSt., inkl. Aufschlägen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "excl. VAT, incl. add-ons"
+          }
+        }
+      }
+    },
     "Expensive" : {
       "comment" : "High-price distribution category",
       "extractionState" : "stale",
@@ -2490,6 +2364,57 @@
         }
       }
     },
+    "incl. %@ VAT" : {
+      "comment" : "Price note",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inkl. %@ MwSt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "incl. %@ VAT"
+          }
+        }
+      }
+    },
+    "incl. %@ VAT and add-ons" : {
+      "comment" : "Price note",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inkl. %@ MwSt. und Aufschlägen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "incl. %@ VAT and add-ons"
+          }
+        }
+      }
+    },
+    "incl. add-ons" : {
+      "comment" : "Price note",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inkl. Aufschlägen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "incl. add-ons"
+          }
+        }
+      }
+    },
     "Include your provider’s fees and taxes in displayed prices." : {
       "comment" : "Localized custom view text",
       "extractionState" : "stale",
@@ -3049,6 +2974,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Negative prices"
+          }
+        }
+      }
+    },
+    "Negative values lower the price, e.g. for feed-in tariffs." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative Werte senken den Preis, z. B. für Einspeisetarife."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative values lower the price, e.g. for feed-in tariffs."
           }
         }
       }
@@ -5856,6 +5798,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VAT"
+          }
+        }
+      }
+    },
+    "VAT and provider fees" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MwSt. und Anbietergebühren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VAT and provider fees"
           }
         }
       }

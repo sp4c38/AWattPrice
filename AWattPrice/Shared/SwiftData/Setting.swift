@@ -90,7 +90,7 @@ public class Setting {
     }
 
     var monthlyFixedCostPrice: Double {
-        guard monthlyFixedCost > 0, annualConsumptionKWh > 0 else { return 0 }
+        guard annualConsumptionKWh > 0 else { return 0 }
         return monthlyFixedCost * 12 * 100 / annualConsumptionKWh
     }
 

@@ -108,7 +108,7 @@ private struct PriceAddOnsDraft: Equatable {
     }
 
     var monthlyFixedCostPrice: Double {
-        guard monthlyFixedCost > 0, annualConsumptionKWh > 0 else { return 0 }
+        guard annualConsumptionKWh > 0 else { return 0 }
         return monthlyFixedCost * 12 * 100 / annualConsumptionKWh
     }
 
@@ -139,7 +139,7 @@ private struct PriceAddOnsDraft: Equatable {
     }
 
     var canSave: Bool {
-        if monthlyFixedCost > 0, annualConsumptionKWh <= 0 { return false }
+        if monthlyFixedCost != 0, annualConsumptionKWh <= 0 { return false }
         return true
     }
 
@@ -165,9 +165,20 @@ private struct PriceAddOnsDraft: Equatable {
                 isNegative: fixedPriceAddOn < 0
             )
         case .percentage:
-            PriceFormulaTerm.percentage(percentagePriceAddOn.percentageText, tint: kind.tint, id: kind.rawValue)
+            PriceFormulaTerm.percentage(
+                abs(percentagePriceAddOn).percentageText,
+                tint: kind.tint,
+                id: kind.rawValue,
+                isNegative: percentagePriceAddOn < 0
+            )
         case .monthly:
-            PriceFormulaTerm.price(monthlyFixedCostPrice.priceAddOnSummaryText, unit: "ct/kWh", tint: kind.tint, id: kind.rawValue)
+            PriceFormulaTerm.price(
+                abs(monthlyFixedCostPrice).priceAddOnSummaryText,
+                unit: "ct/kWh",
+                tint: kind.tint,
+                id: kind.rawValue,
+                isNegative: monthlyFixedCostPrice < 0
+            )
         }
     }
 
@@ -219,7 +230,7 @@ private class PriceAddOnsViewModel: ObservableObject {
     }
 
     var annualConsumptionValidationMessage: String? {
-        guard draft.monthlyFixedCost > 0, draft.annualConsumptionKWh <= 0 else { return nil }
+        guard draft.monthlyFixedCost != 0, draft.annualConsumptionKWh <= 0 else { return nil }
         return "Annual consumption is required to allocate monthly fixed costs."
     }
 
@@ -339,8 +350,6 @@ private struct PriceModelInputRow: View {
     @Binding var value: Double
     let isInputActive: FocusState<Bool>.Binding
     let activeTint: Color?
-    /// Shows a +/− button, because the decimal pad has no minus key.
-    let allowsNegativeValues: Bool
     @State private var text: String
 
     init(
@@ -349,8 +358,7 @@ private struct PriceModelInputRow: View {
         unit: String,
         value: Binding<Double>,
         isInputActive: FocusState<Bool>.Binding,
-        activeTint: Color? = nil,
-        allowsNegativeValues: Bool = false
+        activeTint: Color? = nil
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -358,7 +366,6 @@ private struct PriceModelInputRow: View {
         self._value = value
         self.isInputActive = isInputActive
         self.activeTint = activeTint
-        self.allowsNegativeValues = allowsNegativeValues
         self._text = State(initialValue: Self.text(for: value.wrappedValue, unit: unit))
     }
 
@@ -377,9 +384,9 @@ private struct PriceModelInputRow: View {
     private static func text(for value: Double, unit: String) -> String {
         let value = value == 0 ? 0 : value // avoid showing "-0,00"
         if unit == "kWh/year" {
-            value.formatted(.number.precision(.fractionLength(0)))
+            return value.formatted(.number.precision(.fractionLength(0)))
         } else {
-            value.formatted(.number.precision(.fractionLength(2)))
+            return value.formatted(.number.precision(.fractionLength(2)))
         }
     }
 
@@ -388,15 +395,8 @@ private struct PriceModelInputRow: View {
         guard trimmedText.isEmpty == false else { return 0 }
 
         if unit == "kWh/year" {
-            var sanitizedText = ""
-            for character in trimmedText {
-                if character == "-", sanitizedText.isEmpty {
-                    sanitizedText.append(character)
-                } else if character.isNumber {
-                    sanitizedText.append(character)
-                }
-            }
-            return Double(sanitizedText)
+            // Consumption can't be negative, so only digits count.
+            return Double(trimmedText.filter(\.isNumber))
         }
 
         let decimalSeparator = Locale.current.decimalSeparator ?? "."
@@ -422,15 +422,6 @@ private struct PriceModelInputRow: View {
         text = Self.text(for: value, unit: unit)
     }
 
-    private func toggleSign() {
-        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmedText.hasPrefix("-") {
-            text = String(trimmedText.dropFirst())
-        } else {
-            text = "-" + trimmedText
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 3) {
@@ -446,24 +437,8 @@ private struct PriceModelInputRow: View {
             }
 
             HStack(spacing: 12) {
-                if allowsNegativeValues {
-                    Button(action: toggleSign) {
-                        Image(systemName: "plus.forwardslash.minus")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(value < 0 ? (activeTint ?? .primary) : .secondary)
-                            .frame(width: 34, height: 34)
-                            .background(
-                                Circle()
-                                    .fill(AppTheme.subtleFill(activeTint ?? .secondary, for: colorScheme))
-                            )
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Switch between positive and negative value".localized())
-                }
-
                 TextField(placeholder, text: $text)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(.numbersAndPunctuation) // the decimal pad has no minus key
                     .focused(isInputActive)
                     .font(.system(size: 22, weight: .semibold, design: .rounded))
                     .monospacedDigit()
@@ -521,8 +496,8 @@ private struct PriceFormulaTerm: Identifiable {
         PriceFormulaTerm(id: id, title: nil, value: value, unit: unit, tint: tint, isNegative: isNegative)
     }
 
-    static func percentage(_ value: String, tint: Color, id: String) -> PriceFormulaTerm {
-        PriceFormulaTerm(id: id, title: nil, value: value, unit: nil, tint: tint)
+    static func percentage(_ value: String, tint: Color, id: String, isNegative: Bool = false) -> PriceFormulaTerm {
+        PriceFormulaTerm(id: id, title: nil, value: value, unit: nil, tint: tint, isNegative: isNegative)
     }
 }
 
@@ -674,7 +649,43 @@ private struct PriceAddOnsSectionHeader: View {
     }
 }
 
+/// Shown instead of an add-on's input fields when the user doesn't have Pro.
+private struct LockedPriceAddOnRow: View {
+    let title: String
+    let subtitle: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title.localized())
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+
+                    if let subtitle {
+                        Text(subtitle.localized())
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+
+                Spacer()
+
+                Image(systemName: "lock")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// VAT can be changed by everyone, all other add-ons need Pro.
 struct PriceAddOnsView: View {
+    @EnvironmentObject private var proSupporterStore: ProSupporterStore
     @EnvironmentObject private var energyDataService: EnergyDataService
     @EnvironmentObject private var settingsManager: SettingsManager
     @EnvironmentObject private var notificationService: NotificationService
@@ -689,8 +700,10 @@ struct PriceAddOnsView: View {
     @State private var lastRawTranslation: CGFloat = 0
     @State private var itemHeights: [PriceAddOnKind: CGFloat] = [:]
     private let cardSpacing: CGFloat = 18
+    private let onPresentProPaywall: () -> Void
 
-    init() {
+    init(onPresentProPaywall: @escaping () -> Void = {}) {
+        self.onPresentProPaywall = onPresentProPaywall
         _viewModel = StateObject(wrappedValue: PriceAddOnsViewModel(
             settingsManager: SettingsManager.shared,
             notificationService: NotificationService(),
@@ -709,12 +722,22 @@ struct PriceAddOnsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
 
-                        Text("Check your electricity contract and fill in whichever values apply to you.".localized())
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        Text(
+                            proSupporterStore.hasPro
+                                ? "Check your electricity contract and fill in whichever values apply to you.".localized()
+                                : "Pro lets you include provider fees in displayed prices.".localized()
+                        )
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
 
                         VStack(alignment: .leading, spacing: 12) {
                             PriceFormulaView(draft: viewModel.draft)
+                        }
+
+                        if viewModel.uploadFailed {
+                            Text("Price add-ons could not be saved to the server. Your previous settings were restored.".localized())
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(AppTheme.error)
                         }
                     }
 
@@ -777,7 +800,7 @@ struct PriceAddOnsView: View {
     private func priceAddOnSection(for kind: PriceAddOnKind) -> some View {
         ReorderablePriceAddOnSection(
             kind: kind,
-            canReorder: true,
+            canReorder: proSupporterStore.hasPro,
             isDragging: draggingKind == kind,
             dragTranslation: draggingKind == kind ? dragTranslation : 0,
             onDragChanged: { handleDragChanged(kind: kind, value: $0) },
@@ -796,13 +819,25 @@ struct PriceAddOnsView: View {
                         .labelsHidden()
                         .tint(.orange)
 
-                    PriceAddOnsDragHandle(isDragging: draggingKind == kind)
-                        .gesture(
-                            DragGesture(minimumDistance: 4, coordinateSpace: .global)
-                                .onChanged { handleDragChanged(kind: kind, value: $0) }
-                                .onEnded { handleDragEnded(kind: kind, value: $0) }
-                        )
+                    if proSupporterStore.hasPro {
+                        PriceAddOnsDragHandle(isDragging: draggingKind == kind)
+                            .gesture(
+                                DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                                    .onChanged { handleDragChanged(kind: kind, value: $0) }
+                                    .onEnded { handleDragEnded(kind: kind, value: $0) }
+                            )
+                    }
                 }
+            case .fixed where proSupporterStore.hasPro == false:
+                LockedPriceAddOnRow(title: "Fixed Add-on", subtitle: nil, action: onPresentProPaywall)
+            case .percentage where proSupporterStore.hasPro == false:
+                LockedPriceAddOnRow(title: "Percentage Add-on", subtitle: nil, action: onPresentProPaywall)
+            case .monthly where proSupporterStore.hasPro == false:
+                LockedPriceAddOnRow(
+                    title: "Monthly Fixed Cost",
+                    subtitle: "Basic electricity provider fee.",
+                    action: onPresentProPaywall
+                )
             case .fixed:
                 VStack(alignment: .leading, spacing: 16) {
                     PriceModelInputRow(
@@ -811,8 +846,7 @@ struct PriceAddOnsView: View {
                         unit: "ct/kWh",
                         value: $viewModel.draft.fixedPriceAddOn,
                         isInputActive: $isInputActive,
-                        activeTint: viewModel.draft.fixedPriceAddOn.isActivePriceComponent ? .green : nil,
-                        allowsNegativeValues: true
+                        activeTint: viewModel.draft.fixedPriceAddOn.isActivePriceComponent ? .green : nil
                     )
                 }
             case .percentage:
@@ -861,12 +895,6 @@ struct PriceAddOnsView: View {
 
                     if let annualConsumptionValidationMessage = viewModel.annualConsumptionValidationMessage {
                         Text(annualConsumptionValidationMessage.localized())
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(AppTheme.error)
-                    }
-
-                    if viewModel.uploadFailed {
-                        Text("Price add-ons could not be saved to the server. Your previous settings were restored.".localized())
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(AppTheme.error)
                     }
@@ -959,6 +987,7 @@ struct PriceAddOnsView_Previews: PreviewProvider {
                 .environmentObject(SettingsManager.shared)
                 .environmentObject(NotificationService())
                 .environmentObject(EnergyDataService())
+                .environmentObject(ProSupporterStore.preview(hasPro: false))
         }
     }
 }

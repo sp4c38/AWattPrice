@@ -11,6 +11,19 @@ final class SettingsAndNotificationTests: XCTestCase {
         XCTAssertEqual(setting.totalPriceAddOn, 5, accuracy: 0.0001)
     }
 
+    func testNegativeAddOnsAreKept() {
+        let setting = Setting()
+        setting.baseFeePrice = -2
+        setting.percentagePriceAddOn = -5
+        setting.monthlyFixedCost = -10
+        setting.annualConsumptionKWh = 2_400
+        setting.orderedPriceAddOnKinds = [.tax, .fixed, .percentage, .monthly]
+
+        XCTAssertEqual(setting.orderedPriceAddOns.map(\.kind), [.tax, .fixed, .percentage, .monthly])
+        XCTAssertEqual(setting.orderedPriceAddOns.map(\.value), [0, -2, -5, -5])
+        XCTAssertEqual(setting.totalPriceAddOn, -7, accuracy: 0.0001)
+    }
+
     func testPriceAddOnOrderIsNormalizedAndFiltersZeroValues() {
         let setting = Setting()
         setting.baseFeePrice = 1.5

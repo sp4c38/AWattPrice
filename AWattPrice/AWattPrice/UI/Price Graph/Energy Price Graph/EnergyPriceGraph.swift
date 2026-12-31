@@ -698,8 +698,8 @@ struct EnergyPriceGraph: View {
                     showsPrice: true,
                     showsExtremePriceText: true,
                     showsSelectedOverlay: isSelectedGroup && expandsToIntervals == false,
-                    isLowestPrice: isSelectedGroup == false && marksHourlyExtremes && isExtremePrice(group.averagePrice, matching: minHourlyPrice),
-                    isHighestPrice: isSelectedGroup == false && marksHourlyExtremes && isExtremePrice(group.averagePrice, matching: maxHourlyPrice)
+                    isLowestPrice: marksHourlyExtremes && isExtremePrice(group.averagePrice, matching: minHourlyPrice),
+                    isHighestPrice: marksHourlyExtremes && isExtremePrice(group.averagePrice, matching: maxHourlyPrice)
                 ),
             ]
         }

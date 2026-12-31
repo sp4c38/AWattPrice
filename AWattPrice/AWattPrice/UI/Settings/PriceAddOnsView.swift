@@ -649,37 +649,46 @@ private struct PriceAddOnsSectionHeader: View {
     }
 }
 
-/// Shown instead of an add-on's input fields when the user doesn't have Pro.
-private struct LockedPriceAddOnRow: View {
+/// Shows an add-on's fields greyed out if the user doesn't have Pro. A tap anywhere opens the paywall.
+private struct ProAddOnContent<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let title: String
-    let subtitle: String?
-    let action: () -> Void
+    let isLocked: Bool
+    let onUnlock: () -> Void
+    @ViewBuilder let content: Content
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title.localized())
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-
-                    if let subtitle {
-                        Text(subtitle.localized())
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-
-                Spacer()
-
-                Image(systemName: "lock")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 16) {
+            content
         }
-        .buttonStyle(.plain)
+        // Rebuild the fields when Pro changes, so a locked field can never write its text into the stored values.
+        .id(isLocked)
+        .disabled(isLocked)
+        .grayscale(isLocked ? 1 : 0)
+        .opacity(isLocked ? 0.45 : 1)
+        .accessibilityHidden(isLocked)
+        .overlay(alignment: .topTrailing) {
+            if isLocked {
+                Label("Only with Pro".localized(), systemImage: "lock.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.accent)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(AppTheme.subtleFill(AppTheme.accent, for: colorScheme)))
+                    .accessibilityHidden(true)
+            }
+        }
+        .overlay {
+            if isLocked {
+                Button(action: onUnlock) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(title.localized()), \("Only with Pro".localized())")
+            }
+        }
     }
 }
 
@@ -722,13 +731,9 @@ struct PriceAddOnsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
 
-                        Text(
-                            proSupporterStore.hasPro
-                                ? "Check your electricity contract and fill in whichever values apply to you.".localized()
-                                : "Pro lets you include provider fees in displayed prices.".localized()
-                        )
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        Text("Check your electricity contract and fill in whichever values apply to you.".localized())
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
 
                         VStack(alignment: .leading, spacing: 12) {
                             PriceFormulaView(draft: viewModel.draft)
@@ -798,6 +803,8 @@ struct PriceAddOnsView: View {
 
     @ViewBuilder
     private func priceAddOnSection(for kind: PriceAddOnKind) -> some View {
+        let isLocked = proSupporterStore.hasPro == false
+
         ReorderablePriceAddOnSection(
             kind: kind,
             canReorder: proSupporterStore.hasPro,
@@ -828,56 +835,50 @@ struct PriceAddOnsView: View {
                             )
                     }
                 }
-            case .fixed where proSupporterStore.hasPro == false:
-                LockedPriceAddOnRow(title: "Fixed Add-on", subtitle: nil, action: onPresentProPaywall)
-            case .percentage where proSupporterStore.hasPro == false:
-                LockedPriceAddOnRow(title: "Percentage Add-on", subtitle: nil, action: onPresentProPaywall)
-            case .monthly where proSupporterStore.hasPro == false:
-                LockedPriceAddOnRow(
-                    title: "Monthly Fixed Cost",
-                    subtitle: "Basic electricity provider fee.",
-                    action: onPresentProPaywall
-                )
             case .fixed:
-                VStack(alignment: .leading, spacing: 16) {
+                ProAddOnContent(title: "Fixed Add-on", isLocked: isLocked, onUnlock: onPresentProPaywall) {
                     PriceModelInputRow(
                         title: "Fixed Add-on",
-                        subtitle: "Negative values lower the price, e.g. for feed-in tariffs.",
+                        subtitle: nil,
                         unit: "ct/kWh",
-                        value: $viewModel.draft.fixedPriceAddOn,
+                        value: isLocked ? .constant(0) : $viewModel.draft.fixedPriceAddOn,
                         isInputActive: $isInputActive,
-                        activeTint: viewModel.draft.fixedPriceAddOn.isActivePriceComponent ? .green : nil
+                        activeTint: isLocked == false && viewModel.draft.fixedPriceAddOn.isActivePriceComponent ? .green : nil
                     )
                 }
             case .percentage:
-                VStack(alignment: .leading, spacing: 16) {
+                ProAddOnContent(title: "Percentage Add-on", isLocked: isLocked, onUnlock: onPresentProPaywall) {
                     PriceModelInputRow(
                         title: "Percentage Add-on",
                         subtitle: nil,
                         unit: "%",
-                        value: $viewModel.draft.percentagePriceAddOn,
+                        value: isLocked ? .constant(0) : $viewModel.draft.percentagePriceAddOn,
                         isInputActive: $isInputActive,
-                        activeTint: viewModel.draft.percentagePriceAddOn.isActivePriceComponent ? .cyan : nil
+                        activeTint: isLocked == false && viewModel.draft.percentagePriceAddOn.isActivePriceComponent ? .cyan : nil
                     )
                 }
             case .monthly:
-                VStack(alignment: .leading, spacing: 16) {
+                let monthlyFixedCostPrice = isLocked ? 0 : viewModel.draft.monthlyFixedCostPrice
+
+                ProAddOnContent(title: "Monthly Fixed Cost", isLocked: isLocked, onUnlock: onPresentProPaywall) {
                     PriceModelInputRow(
                         title: "Monthly Fixed Cost",
                         subtitle: "Basic electricity provider fee.",
                         unit: "EUR/month",
-                        value: $viewModel.draft.monthlyFixedCost,
+                        value: isLocked ? .constant(0) : $viewModel.draft.monthlyFixedCost,
                         isInputActive: $isInputActive,
-                        activeTint: viewModel.draft.monthlyFixedCostPrice.isActivePriceComponent ? .blue : nil
+                        activeTint: monthlyFixedCostPrice.isActivePriceComponent ? .blue : nil
                     )
 
                     PriceModelInputRow(
                         title: "Annual Consumption",
                         subtitle: "Used to spread fixed monthly costs over each kWh.",
                         unit: "kWh/year",
-                        value: $viewModel.draft.annualConsumptionKWh,
+                        value: isLocked
+                            ? .constant(viewModel.draft.annualConsumptionKWh)
+                            : $viewModel.draft.annualConsumptionKWh,
                         isInputActive: $isInputActive,
-                        activeTint: viewModel.draft.monthlyFixedCostPrice.isActivePriceComponent ? .blue : nil
+                        activeTint: monthlyFixedCostPrice.isActivePriceComponent ? .blue : nil
                     )
 
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -885,7 +886,7 @@ struct PriceAddOnsView: View {
                             .font(.footnote.weight(.semibold))
 
                         PriceValueLabel(
-                            value: viewModel.draft.monthlyFixedCostPrice.priceAddOnSummaryText,
+                            value: monthlyFixedCostPrice.priceAddOnSummaryText,
                             unit: "ct/kWh.",
                             tint: Color.secondary,
                             size: 13
@@ -893,7 +894,7 @@ struct PriceAddOnsView: View {
                     }
                     .foregroundStyle(.secondary)
 
-                    if let annualConsumptionValidationMessage = viewModel.annualConsumptionValidationMessage {
+                    if isLocked == false, let annualConsumptionValidationMessage = viewModel.annualConsumptionValidationMessage {
                         Text(annualConsumptionValidationMessage.localized())
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(AppTheme.error)

@@ -1857,7 +1857,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Endpreis ="
+            "value" : "Gesamtpreis ="
           }
         },
         "en" : {
@@ -2893,23 +2893,6 @@
         }
       }
     },
-    "Negative values lower the price, e.g. for feed-in tariffs." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative Werte senken den Preis, z. B. für Einspeisetarife."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Negative values lower the price, e.g. for feed-in tariffs."
-          }
-        }
-      }
-    },
     "Next 3 hours" : {
       "comment" : "Localized returned display text",
       "extractionState" : "stale",
@@ -3540,6 +3523,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "One-time"
+          }
+        }
+      }
+    },
+    "Only with Pro" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur mit Pro"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only with Pro"
           }
         }
       }
@@ -5713,23 +5713,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VAT"
-          }
-        }
-      }
-    },
-    "VAT and provider fees" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "MwSt. und Anbietergebühren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT and provider fees"
           }
         }
       }

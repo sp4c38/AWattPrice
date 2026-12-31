@@ -218,7 +218,7 @@ struct SettingsPageView: View {
 
                             SettingsDestinationRow(
                                 title: "Price Add-ons".localized(),
-                                subtitle: "VAT and provider fees".localized(),
+                                subtitle: nil,
                                 systemImage: "sum",
                                 tint: SettingsPageStyle.priceIconTint
                             ) {

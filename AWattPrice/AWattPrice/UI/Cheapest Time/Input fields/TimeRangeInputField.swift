@@ -120,6 +120,8 @@ private struct TimeRangeInputFieldSelectionPart: View {
             )
             .labelsHidden()
             .datePickerStyle(.compact)
+            .environment(\.calendar, .market)
+            .environment(\.timeZone, MarketTimeZone.current)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 14)

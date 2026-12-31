@@ -104,6 +104,7 @@ class SettingsManager: ObservableObject {
         self.setting = Setting()
         
         ensureAndLoadSettings()
+        MarketTimeZone.update(for: setting.marketArea)
     }
     
     private func ensureAndLoadSettings() {
@@ -188,6 +189,8 @@ class WidgetSettingsProvider {
     }
     
     private func loadSettings() {
+        defer { MarketTimeZone.update(for: setting.marketArea) }
+
         do {
             let settingDescriptor = FetchDescriptor<Setting>()
             let settings = try context.fetch(settingDescriptor)

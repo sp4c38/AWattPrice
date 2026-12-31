@@ -49,21 +49,21 @@ extension CheapestHourManager {
     /// Sets the selected time interval to tonight from 20pm first day to 7am next day
     func setTimeIntervalThisNight(with energyData: EnergyData) {
         var possibleStartDate = Date()
-        let currentHour = Calendar.current.component(.hour, from: possibleStartDate)
+        let currentHour = Calendar.market.component(.hour, from: possibleStartDate)
 
         if currentHour >= 20 || currentHour < 7 {
             possibleStartDate = Date()
         } else {
-            possibleStartDate = Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: Date())!
+            possibleStartDate = Calendar.market.date(bySettingHour: 20, minute: 0, second: 0, of: Date())!
         }
         var firstPossibleStartDate = energyData.currentPrices.first!.startTime
 
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
+        let tomorrow = Calendar.market.date(byAdding: .day, value: 1, to: Date())!
         var possibleEndDate = Date()
         if currentHour >= 0, currentHour < 7 {
-            possibleEndDate = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: Date())!
+            possibleEndDate = Calendar.market.date(bySettingHour: 7, minute: 0, second: 0, of: Date())!
         } else {
-            possibleEndDate = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: tomorrow)!
+            possibleEndDate = Calendar.market.date(bySettingHour: 7, minute: 0, second: 0, of: tomorrow)!
         }
         let lastPossibleEndDate = energyData.currentPrices.last!.endTime
 
@@ -84,7 +84,7 @@ extension CheapestHourManager {
     /// Sets the selected time interval to the next x hours
     func setTimeInterval(forHours hourAmount: Int, with energyData: EnergyData) {
         startDate = Date()
-        let possibleEndDate = Calendar.current.date(byAdding: .hour, value: hourAmount, to: Date())!
+        let possibleEndDate = Calendar.market.date(byAdding: .hour, value: hourAmount, to: Date())!
         let lastPossibleEndDate = energyData.currentPrices.last!.endTime
 
         if possibleEndDate > lastPossibleEndDate {
@@ -97,7 +97,7 @@ extension CheapestHourManager {
     func setMaxTimeInterval(with energyData: EnergyData) {
         startDate = Date()
         endDate = energyData.currentPrices.last!.endTime
-        let calendar = Calendar.current
+        let calendar = Calendar.market
 
         if calendar.component(.hour, from: endDate) == 0, startDate > endDate {
             // Toggles if the last hour is the hour at midnight.

@@ -557,6 +557,8 @@ struct PricesView: View {
                 displayedComponents: .date
             )
             .datePickerStyle(.graphical)
+            .environment(\.calendar, .market)
+            .environment(\.timeZone, MarketTimeZone.current)
             .labelsHidden()
             .tint(AppTheme.accent)
             .frame(height: 330)
@@ -720,7 +722,7 @@ struct PricesView: View {
 
 private enum PriceHistoryDateOptions {
     static var defaultDate: Date {
-        Calendar.current.startOfDay(for: Date()).addingTimeInterval(-24 * 60 * 60)
+        Calendar.market.startOfDay(for: Date()).addingTimeInterval(-24 * 60 * 60)
     }
 
     static func calendar(for marketArea: MarketArea) -> Calendar {

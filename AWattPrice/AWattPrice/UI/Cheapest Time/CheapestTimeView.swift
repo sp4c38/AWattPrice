@@ -17,8 +17,8 @@ struct CheapestTimeViewBodyPicker: View {
 
     func setMaxTimeInterval() {
         guard let minMaxTimeRange = energyDataService.energyData?.minMaxTimeRange else { return }
-        let nowHourStart = Calendar.current.date(
-            bySettingHour: Calendar.current.component(.hour, from: Date()),
+        let nowHourStart = Calendar.market.date(
+            bySettingHour: Calendar.market.component(.hour, from: Date()),
             minute: 0,
             second: 0,
             of: Date()

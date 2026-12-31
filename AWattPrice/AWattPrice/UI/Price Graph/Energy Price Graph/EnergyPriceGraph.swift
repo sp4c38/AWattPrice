@@ -135,7 +135,7 @@ private struct EnergyPriceGraphDisplayRow: Identifiable {
     let isHighestPrice: Bool
 
     var timeLabel: String {
-        let calendar = Calendar.current
+        let calendar = Calendar.market
         let startsOnFullHour = calendar.component(.minute, from: startTime) == 0
 
         if isExpandedInterval || isFocused || !startsOnFullHour {
@@ -147,7 +147,7 @@ private struct EnergyPriceGraphDisplayRow: Identifiable {
     }
 
     private func formattedTime(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).inMarketTimeZone)
     }
 }
 
@@ -354,7 +354,7 @@ private struct EnergyPriceBarRow: View {
     private let trackHeightFactor: CGFloat = 0.95
 
     private var dayBadgeText: String {
-        row.startTime.formatted(.dateTime.weekday(.abbreviated).day())
+        row.startTime.formatted(.dateTime.weekday(.abbreviated).day().inMarketTimeZone)
     }
 
     private var timeLabelFontSize: CGFloat {
@@ -578,8 +578,9 @@ struct EnergyPriceGraph: View {
     }
 
     private var hourlyPriceGroups: [EnergyPriceHourGroup] {
+        let calendar = Calendar.market
         let groupedPrices = Dictionary(grouping: currentPrices) { pricePoint in
-            Calendar.current.startOfHour(for: pricePoint.startTime)
+            calendar.startOfHour(for: pricePoint.startTime)
         }
 
         return groupedPrices.keys.sorted().map { startTime in
@@ -591,17 +592,17 @@ struct EnergyPriceGraph: View {
     }
 
     private func startsOnFullHour(_ date: Date) -> Bool {
-        Calendar.current.component(.minute, from: date) == 0
+        Calendar.market.component(.minute, from: date) == 0
     }
 
     private func showsDayChange(at index: Int, prices: [EnergyPricePoint]) -> Bool {
         guard index > 0 else { return false }
-        return Calendar.current.isDate(prices[index - 1].startTime, inSameDayAs: prices[index].startTime) == false
+        return Calendar.market.isDate(prices[index - 1].startTime, inSameDayAs: prices[index].startTime) == false
     }
 
     private func showsDayChange(at index: Int, groups: [EnergyPriceHourGroup]) -> Bool {
         guard index > 0 else { return false }
-        return Calendar.current.isDate(groups[index - 1].startTime, inSameDayAs: groups[index].startTime) == false
+        return Calendar.market.isDate(groups[index - 1].startTime, inSameDayAs: groups[index].startTime) == false
     }
 
     private func showsExtremes(minPrice: Double?, maxPrice: Double?) -> Bool {

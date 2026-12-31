@@ -274,7 +274,7 @@ struct PriceStatisticsCache {
 
     func isValid(for requestKey: String, now: Date = Date()) -> Bool {
         guard requestKey == self.requestKey else { return false }
-        return Calendar.current.isDate(cachedAt, inSameDayAs: now)
+        return Calendar.market.isDate(cachedAt, inSameDayAs: now)
     }
 }
 

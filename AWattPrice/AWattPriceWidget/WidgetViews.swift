@@ -85,11 +85,11 @@ enum WidgetText {
     }
 
     static func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).inMarketTimeZone)
     }
 
     static func hourLabel(_ date: Date) -> String {
-        String(format: "%02d", Calendar.current.component(.hour, from: date))
+        String(format: "%02d", Calendar.market.component(.hour, from: date))
     }
 
     static func timeRange(from startTime: Date, to endTime: Date) -> String {
@@ -106,7 +106,7 @@ enum WidgetText {
     }
 
     static func updated(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).inMarketTimeZone)
     }
 
     static func percent(_ value: Double) -> String {
@@ -1262,7 +1262,7 @@ struct ForecastHourAxis: View {
     private var labelIndexes: [Int] {
         guard points.count > 1 else { return points.isEmpty ? [] : [0] }
 
-        let calendar = Calendar.autoupdatingCurrent
+        let calendar = Calendar.market
         let stride = axisHourStride()
         let firstHour = calendar.startOfHour(for: points[0].startTime)
         let firstTick = firstHour < points[0].startTime

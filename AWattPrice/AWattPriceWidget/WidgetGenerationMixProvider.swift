@@ -99,11 +99,11 @@ struct WidgetGenerationMixProvider: TimelineProvider {
             return snapshot.endTime.addingTimeInterval(5 * 60)
         }
 
-        return nextHalfHour(after: now, calendar: .autoupdatingCurrent)
+        return nextHalfHour(after: now, calendar: .market)
     }
 
     private func nextRetryDate() -> Date {
-        nextHalfHour(after: Date(), calendar: .autoupdatingCurrent)
+        nextHalfHour(after: Date(), calendar: .market)
     }
 
     private func nextHalfHour(after date: Date, calendar: Calendar) -> Date {
@@ -116,7 +116,7 @@ struct WidgetGenerationMixProvider: TimelineProvider {
 enum WidgetGenerationMixPreviewData {
     static func snapshot() -> WidgetGenerationMixSnapshot {
         let setting = Setting()
-        let now = Calendar.autoupdatingCurrent.startOfHour(for: Date())
+        let now = Calendar.market.startOfHour(for: Date())
 
         return WidgetGenerationMixSnapshot(
             createdAt: Date(),

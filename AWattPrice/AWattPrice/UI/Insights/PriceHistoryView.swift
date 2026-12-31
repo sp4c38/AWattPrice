@@ -501,7 +501,7 @@ private struct PriceHistoryTrendCard: View {
     }
 
     private func selectedDateText(for point: PriceStatisticsData.TrendPoint) -> String {
-        point.startTimestamp.formatted(date: .numeric, time: .omitted)
+        point.startTimestamp.formatted(Date.FormatStyle(date: .numeric, time: .omitted).inMarketTimeZone)
     }
 
     private var chartTimeDomain: ClosedRange<Date> {
@@ -523,7 +523,7 @@ private struct PriceHistoryTrendCard: View {
     }
 
     private var axisDates: [Date] {
-        let calendar = Calendar.autoupdatingCurrent
+        let calendar = Calendar.market
         guard let first = sample.trend.first?.startTimestamp,
               let last = visibleTrend.last?.startTimestamp else {
             return []
@@ -563,17 +563,17 @@ private struct PriceHistoryTrendCard: View {
     }
 
     private func axisLabel(for date: Date) -> String {
-        let calendar = Calendar.autoupdatingCurrent
+        let calendar = Calendar.market
         switch range {
         case .month:
-            return date.formatted(.dateTime.day().month(.abbreviated))
+            return date.formatted(.dateTime.day().month(.abbreviated).inMarketTimeZone)
         case .quarter:
-            return date.formatted(.dateTime.month(.wide))
+            return date.formatted(.dateTime.month(.wide).inMarketTimeZone)
         case .year, .twoYears:
             if calendar.component(.month, from: date) == 1 {
                 return String(calendar.component(.year, from: date))
             }
-            return date.formatted(.dateTime.month(.abbreviated))
+            return date.formatted(.dateTime.month(.abbreviated).inMarketTimeZone)
         }
     }
 
@@ -899,8 +899,8 @@ private struct PriceHistoryWeekdayPatternCard: View {
 }
 
 private func historyDateText(_ date: Date) -> String {
-    let dateText = date.formatted(date: .abbreviated, time: .omitted)
-    let timeText = date.formatted(date: .omitted, time: .shortened)
+    let dateText = date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).inMarketTimeZone)
+    let timeText = date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).inMarketTimeZone)
     return "\(dateText) · \(timeText)"
 }
 

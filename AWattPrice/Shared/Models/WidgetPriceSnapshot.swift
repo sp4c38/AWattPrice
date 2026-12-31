@@ -244,7 +244,7 @@ struct WidgetPriceSnapshot: Codable {
     }
 
     private func hourlyPoints(from sourcePoints: [WidgetPricePoint]) -> [WidgetPricePoint] {
-        let calendar = Calendar.autoupdatingCurrent
+        let calendar = Calendar.market
         let groupedPoints = Dictionary(grouping: sourcePoints) { point in
             calendar.startOfHour(for: point.startTime)
         }

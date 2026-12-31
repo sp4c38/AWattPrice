@@ -897,7 +897,7 @@ func megawattText(_ value: Double) -> String {
 }
 
 func timeText(_ date: Date) -> String {
-    date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).inMarketTimeZone)
 }
 
 
@@ -906,8 +906,8 @@ func generationMixAccessibilityText(_ category: GenerationMixCategory) -> String
 }
 
 func timeRangeText(from startTime: Date, to endTime: Date) -> String {
-    let start = startTime.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-    let end = endTime.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    let start = startTime.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).inMarketTimeZone)
+    let end = endTime.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).inMarketTimeZone)
     return "\(start)-\(end)"
 }
 

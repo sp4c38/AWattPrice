@@ -206,7 +206,7 @@ private func generationMixDisplayIntervals(
     // selected.  Offset-relative bucketing causes the 24h range to produce a
     // "full" last bucket whose intervals straddle the live period, making the
     // displayed values diverge from the Insights view.
-    let calendar = Calendar.current
+    let calendar = Calendar.market
     let grouped = Dictionary(grouping: trimmed) { interval in
         calendar.dateInterval(of: .hour, for: interval.startTime)?.start ?? interval.startTime
     }
@@ -566,12 +566,12 @@ private struct GenerationMixStackedGenerationChart: View {
                 //
                 //   24h  → 4h gridlines + hour labels visible; daily block faded out
                 //   3d/7d → daily gridlines + weekday labels visible; 4h block faded out
-                AxisMarks(values: .stride(by: .hour, count: 4)) { value in
+                AxisMarks(values: .stride(by: .hour, count: 4, calendar: .market)) { value in
                     AxisGridLine()
                         .foregroundStyle(.secondary.opacity(range == .day ? 0.14 : 0))
                     AxisValueLabel {
                         if let date = value.as(Date.self) {
-                            let hour = Calendar.current.component(.hour, from: date)
+                            let hour = Calendar.market.component(.hour, from: date)
                             Text(String(format: "%02d", hour))
                                 .foregroundStyle(.secondary)
                                 .opacity(range == .day ? 1 : 0)
@@ -579,12 +579,12 @@ private struct GenerationMixStackedGenerationChart: View {
                         }
                     }
                 }
-                AxisMarks(values: .stride(by: .day, count: 1)) { value in
+                AxisMarks(values: .stride(by: .day, count: 1, calendar: .market)) { value in
                     AxisGridLine()
                         .foregroundStyle(.secondary.opacity(range == .day ? 0 : 0.14))
                     AxisValueLabel {
                         if let date = value.as(Date.self) {
-                            Text(date, format: .dateTime.weekday(.abbreviated))
+                            Text(date, format: .dateTime.weekday(.abbreviated).inMarketTimeZone)
                                 .foregroundStyle(.secondary)
                                 .opacity(range != .day ? 1 : 0)
                                 .animation(.easeInOut(duration: 0.25), value: range)
@@ -756,6 +756,7 @@ private func historyIntervalDateText(_ date: Date) -> String {
             .weekday(.abbreviated)
             .day()
             .month(.abbreviated)
+            .inMarketTimeZone
     )
 }
 

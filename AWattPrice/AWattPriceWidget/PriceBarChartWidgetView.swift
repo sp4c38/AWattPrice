@@ -73,7 +73,7 @@ private struct PriceBarChart: View {
         }
         .chartXScale(range: .plotDimension(padding: 10))
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
+            AxisMarks(values: .stride(by: .hour, count: 6, calendar: .market)) { value in
                 AxisTick()
                 if let date = value.as(Date.self) {
                     AxisValueLabel {

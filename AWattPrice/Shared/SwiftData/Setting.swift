@@ -57,7 +57,10 @@ public class Setting {
 
     var marketArea: MarketArea {
         get { MarketArea.area(for: marketAreaKey) }
-        set { marketAreaKey = newValue.key }
+        set {
+            marketAreaKey = newValue.key
+            MarketTimeZone.update(for: marketArea)
+        }
     }
 
     var monthlyFixedCostPrice: Double {

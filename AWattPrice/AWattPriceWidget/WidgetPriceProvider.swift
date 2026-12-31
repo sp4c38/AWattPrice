@@ -112,7 +112,7 @@ struct WidgetPriceProvider: TimelineProvider {
     }
 
     private func nextReloadDate(for snapshot: WidgetPriceSnapshot) -> Date {
-        let calendar = Calendar.autoupdatingCurrent
+        let calendar = Calendar.market
         let now = Date()
         let nextBoundary = snapshot.nextPriceBoundary ?? nextHour(after: now, calendar: calendar)
 
@@ -137,7 +137,7 @@ struct WidgetPriceProvider: TimelineProvider {
     }
 
     private func nextRetryDate() -> Date {
-        nextHalfHour(after: Date(), calendar: .autoupdatingCurrent)
+        nextHalfHour(after: Date(), calendar: .market)
     }
 
     private func nextHour(after date: Date, calendar: Calendar) -> Date {
@@ -170,7 +170,7 @@ enum WidgetPreviewData {
 
     private static func fallbackSnapshot() -> WidgetPriceSnapshot {
         let setting = Setting()
-        let now = Calendar.autoupdatingCurrent.startOfHour(for: Date())
+        let now = Calendar.market.startOfHour(for: Date())
         var points: [WidgetPricePoint] = []
 
         for index in 0..<112 {
@@ -196,7 +196,7 @@ enum WidgetPreviewData {
 
     static func negativePriceSnapshot() -> WidgetPriceSnapshot {
         let setting = Setting()
-        let now = Calendar.autoupdatingCurrent.startOfHour(for: Date())
+        let now = Calendar.market.startOfHour(for: Date())
         var points: [WidgetPricePoint] = []
 
         for index in 0..<24 {

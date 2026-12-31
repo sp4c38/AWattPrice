@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import os
 
 struct MarketArea: Codable, Hashable, Identifiable {
     let key: String
@@ -160,6 +161,43 @@ struct MarketArea: Codable, Hashable, Identifiable {
 
     static func fetchSupportedAreas() async throws -> SupportedMarketAreasResponse {
         try await APIClient().request(to: APIClient.createSupportedMarketAreasRequest())
+    }
+}
+
+/// The time zone of the selected market area. Prices belong to local days and hours there,
+/// so all times are shown in it, no matter which time zone the device uses.
+enum MarketTimeZone {
+    private static let storage = OSAllocatedUnfairLock(initialState: timeZone(for: .germanyLuxembourg))
+
+    static var current: TimeZone {
+        storage.withLock { $0 }
+    }
+
+    static func update(for marketArea: MarketArea) {
+        let newTimeZone = timeZone(for: marketArea)
+        storage.withLock { $0 = newTimeZone }
+    }
+
+    private static func timeZone(for marketArea: MarketArea) -> TimeZone {
+        TimeZone(identifier: marketArea.timezone) ?? .current
+    }
+}
+
+extension Calendar {
+    /// The user's calendar in the time zone of the selected market area.
+    static var market: Calendar {
+        var calendar = Calendar.current
+        calendar.timeZone = MarketTimeZone.current
+        return calendar
+    }
+}
+
+extension Date.FormatStyle {
+    /// The same format in the time zone of the selected market area.
+    var inMarketTimeZone: Date.FormatStyle {
+        var style = self
+        style.timeZone = MarketTimeZone.current
+        return style
     }
 }
 

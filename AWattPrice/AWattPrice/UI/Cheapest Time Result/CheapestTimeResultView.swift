@@ -43,6 +43,7 @@ private struct CheapestTimeTimelineRow: View {
 
     private var timeFormatter: DateFormatter {
         let formatter = DateFormatter()
+        formatter.timeZone = MarketTimeZone.current
         formatter.dateFormat = "HH:mm"
         return formatter
     }
@@ -101,7 +102,7 @@ private struct CheapestTimeResultContent: View {
     /// First line of the hero window display — the relative day ("Today,"), if any.
     private var windowLinePrefix: String? {
         guard let startDate = result.startDate else { return nil }
-        let calendar = Calendar.current
+        let calendar = Calendar.market
         if calendar.isDateInToday(startDate) {
             return "\("Today".localized()),"
         } else if calendar.isDateInTomorrow(startDate) {
@@ -115,9 +116,11 @@ private struct CheapestTimeResultContent: View {
         guard let startDate = result.startDate, let endDate = result.endDate else { return "" }
 
         let weekdayFormatter = DateFormatter()
+        weekdayFormatter.timeZone = MarketTimeZone.current
         weekdayFormatter.dateFormat = "EEE"
 
         let timeFormatter = DateFormatter()
+        timeFormatter.timeZone = MarketTimeZone.current
         timeFormatter.dateFormat = "HH:mm"
 
         let weekday = weekdayFormatter.string(from: startDate)

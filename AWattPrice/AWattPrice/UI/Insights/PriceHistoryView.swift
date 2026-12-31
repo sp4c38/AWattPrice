@@ -501,7 +501,13 @@ private struct PriceHistoryTrendCard: View {
     }
 
     private func selectedDateText(for point: PriceStatisticsData.TrendPoint) -> String {
-        point.startTimestamp.formatted(Date.FormatStyle(date: .numeric, time: .omitted).inMarketTimeZone)
+        switch range {
+        case .month, .quarter:
+            point.startTimestamp.formatted(Date.FormatStyle(date: .numeric, time: .omitted).inMarketTimeZone)
+        case .year, .twoYears:
+            // Each point is the average of a whole month.
+            point.startTimestamp.formatted(.dateTime.month(.wide).year().inMarketTimeZone)
+        }
     }
 
     private var chartTimeDomain: ClosedRange<Date> {

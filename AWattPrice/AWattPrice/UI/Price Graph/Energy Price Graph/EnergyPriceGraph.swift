@@ -292,6 +292,20 @@ private enum EnergyPriceGraphPalette {
     static let selectedPositiveFill = Color(red: 0.88, green: 0.36, blue: 0.26)
     static let negativeFill = Color(red: 0.20, green: 0.70, blue: 0.38)
     static let selectedNegativeFill = Color(red: 0.02, green: 0.80, blue: 0.24)
+
+    // The bars shine through these. Real materials are too slow to move this many labels smoothly.
+    static let timeLabelBackground = labelBackground(
+        light: UIColor(red: 0.97, green: 0.965, blue: 0.965, alpha: 0.68),
+        dark: UIColor(white: 0.165, alpha: 0.68)
+    )
+    static let valueLabelBackground = labelBackground(
+        light: UIColor(red: 0.96, green: 0.96, blue: 0.97, alpha: 0.78),
+        dark: UIColor(white: 0.15, alpha: 0.78)
+    )
+
+    private static func labelBackground(light: UIColor, dark: UIColor) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
 }
 
 private struct EnergyPriceValueBadge: View {
@@ -335,7 +349,7 @@ private struct EnergyPriceValueBadge: View {
         .padding(.vertical, 2)
         .background {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(.thickMaterial)
+                .fill(EnergyPriceGraphPalette.valueLabelBackground)
                 .shadow(color: .black.opacity(valueBadgeShadowOpacity), radius: colorScheme == .dark ? 4 : 4, y: 1)
                 .shadow(color: .white.opacity(valueBadgeHighlightOpacity), radius: 3)
         }
@@ -419,7 +433,7 @@ private struct EnergyPriceBarRow: View {
                                 .padding(.vertical, 2)
                                 .background {
                                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(.regularMaterial)
+                                        .fill(EnergyPriceGraphPalette.timeLabelBackground)
                                         .shadow(color: .black.opacity(selectedLabelShadowOpacity), radius: colorScheme == .dark ? 4 : 2, y: 1)
                                         .shadow(color: .white.opacity(selectedLabelHighlightOpacity), radius: 3)
                                 }
@@ -431,7 +445,10 @@ private struct EnergyPriceBarRow: View {
                                 .fixedSize()
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                .background(
+                                    EnergyPriceGraphPalette.timeLabelBackground,
+                                    in: RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                )
                         }
                     }
                 }
@@ -535,11 +552,165 @@ private struct ExpandedIntervalTransitionModifier: ViewModifier, Animatable {
     }
 }
 
+/// Moves the graph like a timeline when it changes to another time range.
+///
+/// If the time ranges have no hours in common, the new one becomes a page above or below the old one on a strip,
+/// and the strip moves as one piece. Otherwise the common rows stay and the other rows move in or out next to them.
+///
+/// This is a reference type because the transition of a removed view is the one from its last update,
+/// at which the new time range wasn't known yet.
+private final class EnergyPriceGraphTimeline {
+    struct Row {
+        let id: String
+        let startTime: Date
+        let minY: CGFloat
+        let maxY: CGFloat
+    }
+
+    struct Content {
+        let displayInterval: PriceGraphDisplayInterval
+        let startTimes: [Date]
+        let rows: [Row]
+        let height: CGFloat
+    }
+
+    static let animationDuration: TimeInterval = 0.7
+    static let animation = Animation.smooth(duration: animationDuration)
+
+    private(set) var pageID = "page"
+    /// The place of the current page on the strip.
+    private(set) var pageMinY: CGFloat = 0
+
+    private var content: Content?
+    /// The distance from the place of a row to its place before it appears or after it disappears.
+    private var offsets: [String: CGFloat] = [:]
+    private var lastPageMoveTime: TimeInterval?
+
+    func offset(for rowID: String) -> CGFloat? {
+        offsets[rowID]
+    }
+
+    /// Lets the row fade instead of move the next time it appears or disappears.
+    func removeOffset(for rowID: String) {
+        offsets[rowID] = nil
+    }
+
+    func update(to newContent: Content, movesRows: Bool) {
+        defer { content = newContent }
+
+        guard let content, content.displayInterval == newContent.displayInterval, movesRows else {
+            offsets.removeAll()
+            return
+        }
+
+        guard
+            content.startTimes != newContent.startTimes,
+            let oldFirstRow = content.rows.first,
+            let newFirstRow = newContent.rows.first
+        else { return }
+
+        let oldRows = Dictionary(content.rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let keptRows = newContent.rows.filter { oldRows[$0.id] != nil }
+
+        if
+            let firstKeptRow = keptRows.first,
+            let lastKeptRow = keptRows.last,
+            let oldFirstKeptRow = oldRows[firstKeptRow.id],
+            let oldLastKeptRow = oldRows[lastKeptRow.id],
+            isMovingPages == false
+        {
+            moveRows(
+                from: content.rows,
+                to: newContent.rows,
+                distanceBefore: firstKeptRow.minY - oldFirstKeptRow.minY,
+                distanceAfter: lastKeptRow.maxY - oldLastKeptRow.maxY,
+                firstKeptTime: firstKeptRow.startTime
+            )
+        } else {
+            movePage(
+                to: "page-\(newFirstRow.id)",
+                height: newContent.height,
+                forward: newFirstRow.startTime > oldFirstRow.startTime
+            )
+        }
+    }
+
+    private var isMovingPages: Bool {
+        guard let lastPageMoveTime else { return false }
+        return ProcessInfo.processInfo.systemUptime - lastPageMoveTime < Self.animationDuration
+    }
+
+    private func movePage(to newPageID: String, height: CGFloat, forward: Bool) {
+        guard newPageID != pageID else { return }
+
+        let distance = height + EnergyPriceGraphLayout.rowSpacing
+
+        pageID = newPageID
+        pageMinY += forward ? distance : -distance
+        lastPageMoveTime = ProcessInfo.processInfo.systemUptime
+    }
+
+    private func moveRows(
+        from oldRows: [Row],
+        to newRows: [Row],
+        distanceBefore: CGFloat,
+        distanceAfter: CGFloat,
+        firstKeptTime: Date
+    ) {
+        let oldRowIDs = Set(oldRows.map(\.id))
+        let newRowIDs = Set(newRows.map(\.id))
+
+        for row in oldRows where newRowIDs.contains(row.id) == false {
+            offsets[row.id] = row.startTime < firstKeptTime ? distanceBefore : distanceAfter
+        }
+        for row in newRows where oldRowIDs.contains(row.id) == false {
+            offsets[row.id] = row.startTime < firstKeptTime ? -distanceBefore : -distanceAfter
+        }
+    }
+}
+
+/// Fades rows on the last points of their way out and on the first points of their way in.
+///
+/// The space above the rows is visible, so that they would otherwise vanish there abruptly.
+private struct TimelineEdgeFadeModifier: ViewModifier, Animatable {
+    private static let fadeDistance: CGFloat = 16
+
+    var progress: CGFloat
+    let distance: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let fadeDistance = min(Self.fadeDistance, abs(distance))
+        let remainingDistance = (1 - progress) * abs(distance)
+
+        content.opacity(fadeDistance > 0 ? min(max(remainingDistance / fadeDistance, 0), 1) : 1 - progress)
+    }
+}
+
+private struct TimelineRowTransitionModifier: ViewModifier {
+    let rowID: String
+    let timeline: EnergyPriceGraphTimeline
+    let isOutside: Bool
+
+    func body(content: Content) -> some View {
+        let offset = timeline.offset(for: rowID) ?? 0
+
+        content
+            .offset(y: isOutside ? offset : 0)
+            .modifier(TimelineEdgeFadeModifier(progress: isOutside ? 1 : 0, distance: offset))
+    }
+}
+
 /// The graph drawn on the prices screen displaying the price for each upcoming hour.
 struct EnergyPriceGraph: View {
     private static let minimumHapticInterval: TimeInterval = 0.035
 
     @EnvironmentObject private var energyDataService: EnergyDataService
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let prices: [EnergyPricePoint]?
     let displayInterval: PriceGraphDisplayInterval
@@ -562,6 +733,7 @@ struct EnergyPriceGraph: View {
     @State private var expandedIntervalSwitchDirection: Int?
     @State private var feedbackGenerator = UISelectionFeedbackGenerator()
     @State private var lastHapticTime: TimeInterval?
+    @State private var timeline = EnergyPriceGraphTimeline()
 
     private var currentPrices: [EnergyPricePoint] {
         prices ?? energyDataService.energyData?.currentPrices ?? []
@@ -615,6 +787,11 @@ struct EnergyPriceGraph: View {
         return price == extremePrice
     }
 
+    /// Rows are identified by their time, so that an hour stays the same row if the time range changes.
+    private func rowID(_ kind: String, at time: Date) -> String {
+        "\(kind)-\(Int(time.timeIntervalSinceReferenceDate))"
+    }
+
     private func displayRows(for prices: [EnergyPricePoint], groups: [EnergyPriceHourGroup]) -> [EnergyPriceGraphDisplayRow] {
         switch displayInterval {
         case .fifteenMinutes:
@@ -629,7 +806,7 @@ struct EnergyPriceGraph: View {
                 let isHighestPrice = isSelected && marksExtremes && isExtremePrice(pricePoint.marketprice, matching: maxPrice)
 
                 return EnergyPriceGraphDisplayRow(
-                    id: "interval-\(index)",
+                    id: rowID("interval", at: pricePoint.startTime),
                     groupIndex: index,
                     startTime: pricePoint.startTime,
                     endTime: pricePoint.endTime,
@@ -666,7 +843,7 @@ struct EnergyPriceGraph: View {
             if isSelectedGroup, expandsToIntervals {
                 return group.pricePoints.enumerated().map { intervalIndex, pricePoint in
                     EnergyPriceGraphDisplayRow(
-                        id: "interval-\(groupIndex)-\(intervalIndex)",
+                        id: rowID("expanded", at: pricePoint.startTime),
                         groupIndex: groupIndex,
                         startTime: pricePoint.startTime,
                         endTime: pricePoint.endTime,
@@ -686,7 +863,7 @@ struct EnergyPriceGraph: View {
 
             return [
                 EnergyPriceGraphDisplayRow(
-                    id: "hour-\(groupIndex)",
+                    id: rowID("hour", at: group.hourStartTime),
                     groupIndex: groupIndex,
                     startTime: group.startTime,
                     endTime: group.endTime,
@@ -727,6 +904,10 @@ struct EnergyPriceGraph: View {
             lastHapticTime = nil
         }
 
+        if let rowIndex, rows.indices.contains(rowIndex) {
+            timeline.removeOffset(for: rows[rowIndex].id)
+        }
+
         selectedGroupIndex = boundedGroupIndex
     }
 
@@ -740,10 +921,6 @@ struct EnergyPriceGraph: View {
         lastHapticTime = currentTime
         feedbackGenerator.selectionChanged()
         feedbackGenerator.prepare()
-    }
-
-    private var dataChangeAnimation: Animation {
-        .spring(response: 0.42, dampingFraction: 0.86, blendDuration: 0.08)
     }
 
     private var selectionAnimation: Animation {
@@ -765,7 +942,10 @@ struct EnergyPriceGraph: View {
         collapsedOffsetY: CGFloat
     ) -> AnyTransition {
         guard displayInterval == .sixtyMinutes, row.isExpandedInterval else {
-            return .opacity
+            return .modifier(
+                active: TimelineRowTransitionModifier(rowID: row.id, timeline: timeline, isOutside: true),
+                identity: TimelineRowTransitionModifier(rowID: row.id, timeline: timeline, isOutside: false)
+            )
         }
 
         if let expandedIntervalSwitchDirection {
@@ -801,6 +981,29 @@ struct EnergyPriceGraph: View {
                     opacity: 1
                 )
             )
+        )
+    }
+
+    private func updateTimeline(
+        prices: [EnergyPricePoint],
+        rows: [EnergyPriceGraphDisplayRow],
+        layout: EnergyPriceGraphLayout
+    ) {
+        var minY: CGFloat = 0
+        let timelineRows = rows.enumerated().map { index, row in
+            let maxY = minY + layout.rowHeight(at: index)
+            defer { minY = maxY + EnergyPriceGraphLayout.rowSpacing }
+            return EnergyPriceGraphTimeline.Row(id: row.id, startTime: row.startTime, minY: minY, maxY: maxY)
+        }
+
+        timeline.update(
+            to: EnergyPriceGraphTimeline.Content(
+                displayInterval: displayInterval,
+                startTimes: prices.map(\.startTime),
+                rows: timelineRows,
+                height: layout.plotHeight
+            ),
+            movesRows: reduceMotion == false
         )
     }
 
@@ -900,28 +1103,44 @@ struct EnergyPriceGraph: View {
             )
             let metrics = EnergyPriceGraphMetrics(prices: prices)
             let plotWidth = max(geometry.size.width, 0)
+            let _ = updateTimeline(prices: prices, rows: rows, layout: layout)
 
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
                     EnergyPriceGraphAxis(metrics: metrics, plotWidth: plotWidth)
 
-                    VStack(spacing: EnergyPriceGraphLayout.rowSpacing) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            let collapsedOffsetY = collapsedHourlyLayout.rowCenterY(at: row.groupIndex) - layout.rowCenterY(at: index)
+                    ZStack(alignment: .top) {
+                        ForEach([timeline.pageID], id: \.self) { pageID in
+                            VStack(spacing: EnergyPriceGraphLayout.rowSpacing) {
+                                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                                    let collapsedOffsetY = collapsedHourlyLayout.rowCenterY(at: row.groupIndex) - layout.rowCenterY(at: index)
 
-                            EnergyPriceBarRow(
-                                row: row,
-                                metrics: metrics,
-                                rowHeight: layout.rowHeight(at: index),
-                                plotWidth: plotWidth
-                            )
-                            .transition(rowTransition(
-                                for: row,
-                                collapsedOffsetY: collapsedOffsetY
+                                    EnergyPriceBarRow(
+                                        row: row,
+                                        metrics: metrics,
+                                        rowHeight: layout.rowHeight(at: index),
+                                        plotWidth: plotWidth
+                                    )
+                                    // Keeps a changing label on its row while the row moves.
+                                    .geometryGroup()
+                                    .transition(rowTransition(
+                                        for: row,
+                                        collapsedOffsetY: collapsedOffsetY
+                                    ))
+                                    .zIndex(max(rowZIndex(for: row), row.showsSelectedOverlay ? 5 : 0))
+                                }
+                            }
+                            .offset(y: timeline.pageMinY)
+                            .transition(.modifier(
+                                active: TimelineEdgeFadeModifier(progress: 1, distance: layout.plotHeight),
+                                identity: TimelineEdgeFadeModifier(progress: 0, distance: layout.plotHeight)
                             ))
-                            .zIndex(max(rowZIndex(for: row), row.showsSelectedOverlay ? 5 : 0))
                         }
                     }
+                    .frame(height: layout.plotHeight, alignment: .top)
+                    // Moves a new page together with the strip instead of placing it at its destination.
+                    .geometryGroup()
+                    .offset(y: -timeline.pageMinY)
                     .padding(.top, EnergyPriceGraphLayout.plotTopPadding)
                     .clipped()
                 }
@@ -950,7 +1169,7 @@ struct EnergyPriceGraph: View {
                 }
             }
             .animation(selectionAnimation, value: selectedGroupIndex)
-            .animation(dataChangeAnimation, value: dataAnimationKey)
+            .animation(EnergyPriceGraphTimeline.animation, value: dataAnimationKey)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .contentShape(Rectangle())
             .gesture(

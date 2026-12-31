@@ -343,6 +343,8 @@ struct PricesView: View {
                 .fontWeight(.semibold)
                 .frame(width: 28, height: 34)
                 .contentShape(Rectangle())
+                // Keeps the row as high as without the buttons, so that the graph stays in place.
+                .padding(.vertical, -2)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(date == nil ? "Upcoming (default)" : accessibilityLabel)

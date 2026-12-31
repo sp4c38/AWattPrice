@@ -3018,6 +3018,7 @@
     },
     "Next day" : {
       "comment" : "SwiftUI literal",
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3741,6 +3742,7 @@
     },
     "Previous day" : {
       "comment" : "SwiftUI literal",
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {

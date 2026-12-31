@@ -297,19 +297,10 @@ struct PricesView: View {
             historyDayButton(dayOffset: -1, systemImage: "chevron.left", accessibilityLabel: "Previous day")
 
             historySelectionMenu {
-                ZStack {
-                    // Reserves the width of the longest date, so that the arrows stay in place.
-                    historyDateLabel(widestHistoryDateTitle)
-                        .hidden()
-
-                    historyDateLabel(selectedHistoryDateTitle)
-                }
-                .padding(.vertical, 8)
-                .padding(.horizontal, 4)
-                .contentShape(Rectangle())
-                .transaction { transaction in
-                    transaction.animation = nil
-                }
+                historyDateLabel
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 4)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Select history date")
@@ -322,6 +313,7 @@ struct PricesView: View {
         .foregroundStyle(historyDownloadFailed ? AppTheme.error : .blue)
         .font(.fCaption)
         .fixedSize(horizontal: true, vertical: false)
+        .animation(.snappy(duration: 0.25), value: selectedHistoryDateTitle)
     }
 
     private func historyDayButton(
@@ -353,11 +345,11 @@ struct PricesView: View {
         .accessibilityLabel(accessibilityLabel)
     }
 
-    private func historyDateLabel(_ title: String) -> some View {
+    private var historyDateLabel: some View {
         HStack(spacing: 4) {
             historyModeIcon
 
-            Text(title)
+            Text(selectedHistoryDateTitle)
                 .font(.fCaption)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -472,10 +464,6 @@ struct PricesView: View {
 
     private var selectedHistoryDateTitle: String {
         PriceHistoryDateOptions.title(for: selectedHistoryDate, marketArea: pricingConfiguration.marketArea)
-    }
-
-    private var widestHistoryDateTitle: String {
-        PriceHistoryDateOptions.widestTitle(for: pricingConfiguration.marketArea)
     }
 
     @ViewBuilder
@@ -786,12 +774,6 @@ private enum PriceHistoryDateOptions {
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter.string(from: date)
-    }
-
-    static func widestTitle(for marketArea: MarketArea) -> String {
-        let sampleDate = Date(timeIntervalSinceReferenceDate: 0)
-        let sampleTitle = title(for: sampleDate, marketArea: marketArea)
-        return sampleTitle.count > "Yesterday".localized().count ? sampleTitle : "Yesterday".localized()
     }
 }
 

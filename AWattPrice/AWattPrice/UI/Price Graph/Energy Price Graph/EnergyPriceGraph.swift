@@ -707,6 +707,9 @@ private struct TimelineRowTransitionModifier: ViewModifier {
 
 /// The graph drawn on the prices screen displaying the price for each upcoming hour.
 struct EnergyPriceGraph: View {
+    /// The height of the axis and the space below it, where touches don't select prices.
+    static let headerHeight = EnergyPriceGraphLayout.axisHeight + EnergyPriceGraphLayout.plotTopPadding
+
     private static let minimumHapticInterval: TimeInterval = 0.035
 
     @EnvironmentObject private var energyDataService: EnergyDataService
@@ -1175,6 +1178,8 @@ struct EnergyPriceGraph: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        // Dragging from the header changes the day.
+                        guard value.startLocation.y >= Self.headerHeight else { return }
                         updateSelection(to: layout.index(at: value.location.y), rows: rows)
                     }
                     .onEnded { _ in

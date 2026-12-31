@@ -53,6 +53,73 @@ private struct PriceIntervalKey: Hashable {
     let endTime: Date
 }
 
+/// Dragging down shows the previous day and dragging up the next one.
+private struct DayDragGesture: UIGestureRecognizerRepresentable {
+    private static let requiredDistance: CGFloat = 36
+
+    /// Drags that start further down are left to the view.
+    var maximumStartY: CGFloat?
+    let onDrag: (_ dayOffset: Int) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let converter: CoordinateSpaceConverter
+        var maximumStartY: CGFloat?
+        var hasChangedDay = false
+
+        init(converter: CoordinateSpaceConverter) {
+            self.converter = converter
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let recognizer = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+
+            let velocity = recognizer.velocity(in: recognizer.view)
+            guard abs(velocity.y) > abs(velocity.x) else { return false }
+            guard let maximumStartY else { return true }
+
+            return converter.localLocation.y - recognizer.translation(in: recognizer.view).y <= maximumStartY
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            // The graph follows touches from the start, but buttons must not be triggered as well.
+            maximumStartY != nil
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator(converter: converter)
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.maximumNumberOfTouches = 1
+        recognizer.delegate = context.coordinator
+        context.coordinator.maximumStartY = maximumStartY
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.maximumStartY = maximumStartY
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began:
+            context.coordinator.hasChangedDay = false
+        case .changed:
+            let distance = recognizer.translation(in: recognizer.view).y
+            guard context.coordinator.hasChangedDay == false, abs(distance) >= Self.requiredDistance else { return }
+            context.coordinator.hasChangedDay = true
+            onDrag(distance > 0 ? -1 : 1)
+        default:
+            break
+        }
+    }
+}
+
 struct PricesView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var energyDataService: EnergyDataService
@@ -244,6 +311,10 @@ struct PricesView: View {
             .padding(.trailing, PricesLayout.graphTrailingPadding)
             .padding(.bottom, PricesLayout.graphBottomPadding)
             .padding(.top, PricesLayout.graphTopPadding)
+            .gesture(DayDragGesture(
+                maximumStartY: PricesLayout.graphTopPadding + EnergyPriceGraph.headerHeight,
+                onDrag: changeDay
+            ))
     }
 
     private var statusRow: some View {
@@ -276,6 +347,8 @@ struct PricesView: View {
         .padding(.trailing, PricesLayout.graphTrailingPadding)
         .padding(.top, PricesLayout.statusTopPadding)
         .padding(.bottom, PricesLayout.statusBottomPadding)
+        .contentShape(Rectangle())
+        .gesture(DayDragGesture(onDrag: changeDay))
         .alert("", isPresented: $showsDisplayIntervalInfo) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -328,16 +401,7 @@ struct PricesView: View {
         )
 
         return Button {
-            guard let date else {
-                // The upcoming prices follow after today.
-                resetToCurrentPrices()
-                return
-            }
-            if date == PriceHistoryDateOptions.today(for: pricingConfiguration.marketArea) {
-                selectToday()
-            } else {
-                selectHistoryDate(date)
-            }
+            showHistoryDay(date)
         } label: {
             Image(systemName: systemImage)
                 .fontWeight(.semibold)
@@ -690,6 +754,37 @@ struct PricesView: View {
         isDownloadingHistory = false
         historyDownloadFailed = todayData == nil
         dataMode = .history
+    }
+
+    /// Shows the given day, or the upcoming prices, which follow after today, if there is none.
+    private func showHistoryDay(_ date: Date?) {
+        guard let date else {
+            resetToCurrentPrices()
+            return
+        }
+        if date == PriceHistoryDateOptions.today(for: pricingConfiguration.marketArea) {
+            selectToday()
+        } else {
+            selectHistoryDate(date)
+        }
+    }
+
+    private func changeDay(by dayOffset: Int) {
+        // Pulling down is a common gesture to refresh, so that it must not open the paywall.
+        guard proSupporterStore.hasPro else { return }
+
+        switch dataMode {
+        case .current:
+            guard dayOffset < 0 else { return }
+            selectToday()
+        case .history:
+            showHistoryDay(PriceHistoryDateOptions.date(
+                byAddingDays: dayOffset,
+                to: selectedHistoryDate,
+                marketArea: pricingConfiguration.marketArea
+            ))
+        }
+        UISelectionFeedbackGenerator().selectionChanged()
     }
 
     private func presentHistoryDatePicker() {

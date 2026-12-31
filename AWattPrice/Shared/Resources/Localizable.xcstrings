@@ -3016,6 +3016,23 @@
         }
       }
     },
+    "Next day" : {
+      "comment" : "SwiftUI literal",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next day"
+          }
+        }
+      }
+    },
     "No active Pro purchase was found." : {
       "comment" : "String.localized()",
       "extractionState" : "stale",
@@ -3718,6 +3735,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Play confetti"
+          }
+        }
+      }
+    },
+    "Previous day" : {
+      "comment" : "SwiftUI literal",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous day"
           }
         }
       }

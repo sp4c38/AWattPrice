@@ -293,27 +293,62 @@ struct PricesView: View {
     }
 
     private var historyControls: some View {
-        historySelectionMenu {
-            HStack(spacing: 4) {
-                historyModeIcon
+        HStack(spacing: 0) {
+            historyDayButton(dayOffset: -1, systemImage: "chevron.left", accessibilityLabel: "Previous day")
 
-                selectedHistoryDateLabel
+            historySelectionMenu {
+                HStack(spacing: 4) {
+                    historyModeIcon
+
+                    selectedHistoryDateLabel
+                }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+                .transaction { transaction in
+                    transaction.animation = nil
+                }
             }
-            .padding(.vertical, 8)
-            .padding(.trailing, 10)
-            .contentShape(Rectangle())
-            .transaction { transaction in
-                transaction.animation = nil
+            .buttonStyle(.plain)
+            .accessibilityLabel("Select history date")
+            .popover(isPresented: $showsHistoryDatePicker, arrowEdge: .top) {
+                historyDatePickerPopover
             }
+
+            historyDayButton(dayOffset: 1, systemImage: "chevron.right", accessibilityLabel: "Next day")
         }
-        .buttonStyle(.plain)
         .foregroundStyle(historyDownloadFailed ? AppTheme.error : .blue)
-        .accessibilityLabel("Select history date")
         .font(.fCaption)
         .fixedSize(horizontal: true, vertical: false)
-        .popover(isPresented: $showsHistoryDatePicker, arrowEdge: .top) {
-            historyDatePickerPopover
+    }
+
+    private func historyDayButton(
+        dayOffset: Int,
+        systemImage: String,
+        accessibilityLabel: LocalizedStringKey
+    ) -> some View {
+        let date = PriceHistoryDateOptions.date(
+            byAddingDays: dayOffset,
+            to: selectedHistoryDate,
+            marketArea: pricingConfiguration.marketArea
+        )
+
+        return Button {
+            guard let date else { return }
+            if date == PriceHistoryDateOptions.today(for: pricingConfiguration.marketArea) {
+                selectToday()
+            } else {
+                selectHistoryDate(date)
+            }
+        } label: {
+            Image(systemName: systemImage)
+                .fontWeight(.semibold)
+                .frame(width: 28, height: 34)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .disabled(date == nil)
+        .accessibilityLabel(accessibilityLabel)
     }
 
     private var selectedHistoryDateLabel: some View {
@@ -589,10 +624,16 @@ struct PricesView: View {
             }
         }
 
+        // If another day was selected meanwhile, this download must not change anything anymore.
+        let requestKey = historyRequestKey
+        var isOutdated: Bool { Task.isCancelled || requestKey != historyRequestKey }
+
         isDownloadingHistory = true
         historyDownloadFailed = false
         defer {
-            isDownloadingHistory = false
+            if isOutdated == false {
+                isDownloadingHistory = false
+            }
         }
 
         do {
@@ -600,13 +641,14 @@ struct PricesView: View {
                 marketArea: pricingConfiguration.marketArea,
                 date: selectedHistoryDate
             )
+            guard isOutdated == false else { return }
             downloadedHistoryData.computeValues(
                 with: pricingConfiguration,
                 includesPastPrices: true
             )
             historyData = downloadedHistoryData
         } catch {
-            guard !Self.isCancellation(error) else { return }
+            guard !Self.isCancellation(error), isOutdated == false else { return }
             historyData = nil
             historyDownloadFailed = true
         }
@@ -710,6 +752,13 @@ private enum PriceHistoryDateOptions {
         let today = calendar.startOfDay(for: Date())
 
         return calendar.date(byAdding: .day, value: -1, to: today) ?? defaultDate
+    }
+
+    /// The start of the day the given number of days away, or nil if that day is after today.
+    static func date(byAddingDays dayOffset: Int, to date: Date, marketArea: MarketArea) -> Date? {
+        let calendar = calendar(for: marketArea)
+        let newDate = calendar.date(byAdding: .day, value: dayOffset, to: calendar.startOfDay(for: date))
+        return newDate.flatMap { $0 <= today(for: marketArea) ? $0 : nil }
     }
 
     static func isSameDay(_ lhs: Date, _ rhs: Date, marketArea: MarketArea) -> Bool {

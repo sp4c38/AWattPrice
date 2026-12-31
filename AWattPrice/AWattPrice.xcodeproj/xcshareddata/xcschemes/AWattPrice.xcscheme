@@ -74,6 +74,22 @@
                scriptText = "xcrun simctl status_bar booted override --time &quot;9:41&quot;">
             </ActionContent>
          </ExecutionAction>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Also run on second simulator (German/English)"
+               scriptText = "&quot;$PROJECT_DIR/scripts/run-on-second-simulator.sh&quot;">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "F9290196FBFAE745A3E6B2A3"
+                     BuildableName = "AWattPrice.app"
+                     BlueprintName = "AWattPrice"
+                     ReferencedContainer = "container:AWattPrice.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
       </PreActions>
       <BuildableProductRunnable
          runnableDebuggingMode = "0">

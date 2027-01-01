@@ -544,13 +544,16 @@ struct PricesView: View {
 
     private var dataSelectionMenu: some View {
         Menu {
-            Button {
-                energyDataService.download(setting: settingsManager.setting)
-            } label: {
-                Label("Refresh".localized(), systemImage: "arrow.triangle.2.circlepath")
-            }
+            // Otherwise the app refreshes the prices by itself.
+            if case .failed = energyDataService.downloadState {
+                Button {
+                    energyDataService.download(setting: settingsManager.setting)
+                } label: {
+                    Label("Refresh".localized(), systemImage: "arrow.triangle.2.circlepath")
+                }
 
-            Divider()
+                Divider()
+            }
 
             historyDateButtons
 
@@ -622,12 +625,8 @@ struct PricesView: View {
     private var dataSelectionLabel: some View {
         switch dataMode {
         case .current, .forecast:
-            UpdatedDataView(
-                fillsAvailableWidth: false,
-                refreshEnabled: false,
-                statusOverride: "Prices up to date · Tap for more".localized()
-            )
-            .layoutPriority(-1)
+            UpdatedDataView()
+                .layoutPriority(-1)
         case .history:
             EmptyView()
         }

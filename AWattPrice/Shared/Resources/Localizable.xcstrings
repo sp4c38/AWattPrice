@@ -1193,24 +1193,6 @@
         }
       }
     },
-    "Couldn't get new data. Tap to retry." : {
-      "comment" : "String.localized()",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neue Daten konnten nicht heruntergeladen werden. Tippe, um erneut zu versuchen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't get new data. Tap to retry."
-          }
-        }
-      }
-    },
     "ct/kWh" : {
       "comment" : "Unit label",
       "localizations" : {
@@ -4253,24 +4235,6 @@
         }
       }
     },
-    "Prices loaded" : {
-      "comment" : "String.localized()",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preise geladen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prices loaded"
-          }
-        }
-      }
-    },
     "Prices unavailable" : {
       "comment" : "SwiftUI literal",
       "localizations" : {
@@ -5786,20 +5750,20 @@
         }
       }
     },
-    "Updated just now" : {
+    "Update failed · Tap for more" : {
       "comment" : "String.localized()",
-      "extractionState" : "stale",
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gerade aktualisiert"
+            "value" : "Ladefehler · Tippe für mehr"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Updated just now"
+            "value" : "Update failed · Tap for more"
           }
         }
       }

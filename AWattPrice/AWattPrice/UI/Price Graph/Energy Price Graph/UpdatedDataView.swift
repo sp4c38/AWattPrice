@@ -7,62 +7,17 @@
 
 import SwiftUI
 
-/// Simillar to the built in RelativeDateTimeFormatter but fitted to the needs of the AWattPrice App.
-final class UpdatedDataTimeFormatter {
-    func localizedTimeString(for startDate: Date, relativeTo endDate: Date) -> String {
-        let timeIntervalBetween = startDate.timeIntervalSince(endDate)
-
-        if timeIntervalBetween < 60 {
-            return "Updated just now".localized()
-        } else {
-            // More than one minute ago
-            let numberFormatter = NumberFormatter()
-            numberFormatter.maximumFractionDigits = 0
-            let minutesBetweenString = numberFormatter.string(from: NSNumber(value: (timeIntervalBetween / 60).rounded(.down)))
-            guard let _ = minutesBetweenString else { return "" }
-
-            var localizableString = ""
-            if timeIntervalBetween < 120 {
-                localizableString = "updateDataTimeFormatter.moreThanMMAgoSingular"
-            } else {
-                localizableString = "updateDataTimeFormatter.moreThanMMAgoPlural"
-            }
-
-            return String(format: localizableString.localized(), minutesBetweenString!)
-        }
-    }
-}
-
+/// Shows whether the prices are up to date, or that they couldn't be refreshed.
 struct UpdatedDataView: View {
     @EnvironmentObject var energyDataService: EnergyDataService
-    @EnvironmentObject var settingsManager: SettingsManager
 
-    private let fillsAvailableWidth: Bool
-    private let refreshEnabled: Bool
-    private let statusPrefix: String?
-    private let statusOverride: String?
-
-    @State private var now = Date()
-    @State private var lastSuccessfulUpdate: Date?
     @State private var displayedDownloadState = EnergyDataService.DownloadState.idle
+    /// Whether the shown download follows one that failed.
+    @State private var isRetrying = false
     @State private var startedShowingDownloadAt: Date?
     @State private var finishDisplayTask: Task<Void, Never>?
 
-    private let dateFormatter = UpdatedDataTimeFormatter()
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let minimumDownloadingDisplayDuration: TimeInterval = 0.8
-
-    init(
-        fillsAvailableWidth: Bool = true,
-        refreshEnabled: Bool = true,
-        statusPrefix: String? = nil,
-        statusOverride: String? = nil
-    ) {
-        self.fillsAvailableWidth = fillsAvailableWidth
-        self.refreshEnabled = refreshEnabled
-        self.statusPrefix = statusPrefix
-        self.statusOverride = statusOverride
-    }
 
     private var actualDownloadStateKey: Int {
         downloadStateKey(for: energyDataService.downloadState)
@@ -87,17 +42,13 @@ struct UpdatedDataView: View {
 
     private var statusText: String {
         switch displayedDownloadState {
-        case .downloading:
-            return "Refreshing".localized()
         case .failed:
-            return "Couldn't get new data. Tap to retry.".localized()
-        case .finished(let time):
-            return dateFormatter.localizedTimeString(for: now, relativeTo: time)
-        case .idle:
-            if let lastSuccessfulUpdate {
-                return dateFormatter.localizedTimeString(for: now, relativeTo: lastSuccessfulUpdate)
-            }
-            return "Prices loaded".localized()
+            return "Update failed · Tap for more".localized()
+        case .downloading where isRetrying:
+            return "Refreshing".localized()
+        case .downloading, .idle, .finished:
+            // The app refreshes the prices regularly, so the ones from before are still up to date during a download.
+            return "Prices up to date · Tap for more".localized()
         }
     }
 
@@ -112,78 +63,32 @@ struct UpdatedDataView: View {
         }
     }
 
-    private var displayedStatusText: String {
-        if let statusOverride { return statusOverride }
-        guard let statusPrefix else { return statusText }
-        return "\(statusPrefix) · \(statusText)"
-    }
-    
-    private var isDownloading: Bool {
-        if case .downloading = energyDataService.downloadState {
-            return true
-        }
-
-        return false
-    }
-
     var body: some View {
-        Group {
-            if refreshEnabled {
-                Button(action: refreshData) {
-                    statusContent
-                }
-                .buttonStyle(.plain)
-                .disabled(isDownloading)
-            } else {
-                statusContent
-            }
-        }
-        .animation(.easeInOut, value: displayedDownloadStateKey)
-        .accessibilityLabel(displayedStatusText)
-        .onAppear {
-            updateLastSuccessfulDownload(from: energyDataService.downloadState)
-            applyDownloadState(energyDataService.downloadState)
-        }
-        .onChange(of: actualDownloadStateKey) { _, _ in
-            updateLastSuccessfulDownload(from: energyDataService.downloadState)
-            applyDownloadState(energyDataService.downloadState)
-        }
-        .onReceive(timer) { date in
-            now = date
-        }
-    }
-
-    private var statusContent: some View {
         HStack(spacing: 7) {
             StatusIndicator(downloadState: displayedDownloadState)
 
-            Text(displayedStatusText)
+            Text(statusText)
                 .foregroundStyle(statusColor)
                 .lineLimit(1)
                 .transition(.opacity)
-
-            if fillsAvailableWidth {
-                Spacer()
-            }
         }
         .font(.fCaption)
         .contentShape(Rectangle())
-    }
-
-    private func refreshData() {
-        guard isDownloading == false else { return }
-        energyDataService.download(setting: settingsManager.setting)
-    }
-
-    private func updateLastSuccessfulDownload(from downloadState: EnergyDataService.DownloadState) {
-        if case .finished(let time) = downloadState {
-            lastSuccessfulUpdate = time
-            now = Date()
+        .animation(.easeInOut, value: displayedDownloadStateKey)
+        .accessibilityLabel(statusText)
+        .onAppear {
+            applyDownloadState(energyDataService.downloadState)
+        }
+        .onChange(of: actualDownloadStateKey) { _, _ in
+            applyDownloadState(energyDataService.downloadState)
         }
     }
 
     private func applyDownloadState(_ downloadState: EnergyDataService.DownloadState) {
         if case .downloading = downloadState {
+            if case .failed = displayedDownloadState {
+                isRetrying = true
+            }
             finishDisplayTask?.cancel()
             startedShowingDownloadAt = Date()
             displayedDownloadState = .downloading
@@ -206,8 +111,8 @@ struct UpdatedDataView: View {
 
             guard !Task.isCancelled else { return }
             displayedDownloadState = downloadState
+            isRetrying = false
             startedShowingDownloadAt = nil
-            updateLastSuccessfulDownload(from: downloadState)
         }
     }
 }
@@ -260,6 +165,5 @@ struct UpdatedDataView_Previews: PreviewProvider {
     static var previews: some View {
         UpdatedDataView()
             .environmentObject(EnergyDataService())
-            .environmentObject(SettingsManager.shared)
     }
 }

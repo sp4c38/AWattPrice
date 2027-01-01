@@ -201,6 +201,11 @@ struct ContentView: View {
             let setting = settingsManager.setting
             energyDataService.energyData?.computeValues(with: setting.pricingConfiguration(hasPro: hasPro))
 
+            if hasPro {
+                // The forecast is only downloaded with Pro.
+                energyDataService.download(setting: setting)
+            }
+
             Task {
                 await notificationService.syncProStatus(setting: setting, hasPro: hasPro)
             }

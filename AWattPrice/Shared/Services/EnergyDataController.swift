@@ -672,7 +672,9 @@ class EnergyDataService: ObservableObject {
                 }
 
                 // A missing forecast isn't an error, the app then just doesn't offer it.
-                let forecastData = try? await EnergyData.downloadForecast(marketArea: pricingConfiguration.marketArea)
+                let forecastData = ProSupporterEntitlementStore.hasPro
+                    ? try? await EnergyData.downloadForecast(marketArea: pricingConfiguration.marketArea)
+                    : nil
                 if Task.isCancelled == false {
                     await MainActor.run {
                         self.forecastData = forecastData

@@ -228,7 +228,7 @@ struct PricesView: View {
     }
 
     private var hasForecast: Bool {
-        forecastPrices.isEmpty == false
+        proSupporterStore.hasPro && forecastPrices.isEmpty == false
     }
 
     private var todayEnergyData: EnergyData? {

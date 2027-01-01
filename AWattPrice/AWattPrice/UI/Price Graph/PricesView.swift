@@ -400,23 +400,33 @@ struct PricesView: View {
 
     private var statusRow: some View {
         HStack {
-            switch dataMode {
-            case .current, .forecast:
-                currentControls
-                    .padding(.leading, 2)
-            case .history:
-                historyControls
-            }
-            
-            Spacer(minLength: 8)
+            // The forecast has neither other days nor 15-minute prices. The controls keep their space so that nothing jumps.
+            HStack {
+                switch dataMode {
+                case .current, .forecast:
+                    currentControls
+                        .padding(.leading, 2)
+                case .history:
+                    historyControls
+                }
 
-            if hasFifteenMinutePriceIntervals {
-                // The forecast only has hourly prices. This keeps the space so that nothing jumps.
-                intervalPicker
-                    .opacity(dataMode == .forecast ? 0 : 1)
-                    .disabled(dataMode == .forecast)
-                    .accessibilityHidden(dataMode == .forecast)
-                    .animation(.easeInOut(duration: 0.3), value: dataMode == .forecast)
+                Spacer(minLength: 8)
+
+                if hasFifteenMinutePriceIntervals {
+                    intervalPicker
+                }
+            }
+            .opacity(dataMode == .forecast ? 0 : 1)
+            .disabled(dataMode == .forecast)
+            .accessibilityHidden(dataMode == .forecast)
+            // One is gone before the other one appears, as they are in the same place.
+            .animation(.easeInOut(duration: 0.2).delay(dataMode == .forecast ? 0 : 0.15), value: dataMode == .forecast)
+            .overlay(alignment: .leading) {
+                forecastExplanation
+                    .opacity(dataMode == .forecast ? 1 : 0)
+                    .accessibilityHidden(dataMode != .forecast)
+                    .allowsHitTesting(false)
+                    .animation(.easeInOut(duration: 0.2).delay(dataMode == .forecast ? 0.15 : 0), value: dataMode == .forecast)
             }
 
             if hasForecast, dataMode != .history {
@@ -439,6 +449,15 @@ struct PricesView: View {
                     : "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly."
             )
         }
+    }
+
+    private var forecastExplanation: some View {
+        Text("Actual prices come daily around 1 pm.\nBlue is our AI’s estimate, usually close.".localized())
+            .font(.system(size: 12, design: .rounded))
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .padding(.leading, PricesLayout.statusIndicatorWidth / 2)
     }
 
     private var currentControls: some View {

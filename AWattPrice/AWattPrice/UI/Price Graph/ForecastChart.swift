@@ -21,8 +21,6 @@ struct PriceGraphForecastTransition<Graph: View>: View, Animatable {
     private let graph: Graph
     private var progress: CGFloat
 
-    private static var explanationHeight: CGFloat { 36 }
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var animatableData: CGFloat {
@@ -43,22 +41,6 @@ struct PriceGraphForecastTransition<Graph: View>: View, Animatable {
         self.graph = graph()
     }
 
-    /// Makes space for the explanation together with the bars, so that the graph doesn't jump.
-    private var explanation: some View {
-        Text("New prices are published daily around 1 pm for the next day. The blue ones are estimated in advance by our AI.".localized())
-            .font(.system(size: 12, design: .rounded))
-            .foregroundStyle(.secondary)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: Self.explanationHeight, alignment: .top)
-            .padding(.leading, PricesLayout.graphLeadingPadding + PricesLayout.axisLabelSideInset)
-            .padding(.trailing, PricesLayout.graphTrailingPadding)
-            // Only visible once there is enough space for it.
-            .opacity(reduceMotion ? progress : max(2 * progress - 1, 0))
-            .frame(height: Self.explanationHeight * (reduceMotion ? 1 : progress), alignment: .top)
-    }
-
     private var graphOpacity: CGFloat {
         if reduceMotion {
             return 1 - progress
@@ -69,17 +51,13 @@ struct PriceGraphForecastTransition<Graph: View>: View, Animatable {
     var body: some View {
         ZStack {
             if progress > 0 {
-                VStack(spacing: 0) {
-                    explanation
-
-                    ForecastChart(prices: prices, startsWithHours: graphShowsHours, progress: reduceMotion ? 1 : progress)
-                        .padding(.leading, PricesLayout.graphLeadingPadding)
-                        .padding(.trailing, PricesLayout.graphTrailingPadding)
-                        .padding(.bottom, PricesLayout.graphBottomPadding)
-                        .padding(.top, PricesLayout.graphTopPadding)
-                        .opacity(reduceMotion ? progress : 1)
-                        .allowsHitTesting(progress > 0.5)
-                }
+                ForecastChart(prices: prices, startsWithHours: graphShowsHours, progress: reduceMotion ? 1 : progress)
+                    .padding(.leading, PricesLayout.graphLeadingPadding)
+                    .padding(.trailing, PricesLayout.graphTrailingPadding)
+                    .padding(.bottom, PricesLayout.graphBottomPadding)
+                    .padding(.top, PricesLayout.graphTopPadding)
+                    .opacity(reduceMotion ? progress : 1)
+                    .allowsHitTesting(progress > 0.5)
             }
 
             graph

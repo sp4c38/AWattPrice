@@ -129,9 +129,7 @@ struct ForecastChartPrices {
                 intervalText: intervalText,
                 dayText: price.startTime.formatted(dayFormat),
                 // Decimals would suggest that the forecast is more exact than it is.
-                priceText: isForecast
-                    ? "~" + price.marketprice.formatted(.number.precision(.fractionLength(0)))
-                    : price.marketprice.formatted(.number.precision(.fractionLength(2)))
+                priceText: price.marketprice.formatted(.number.precision(.fractionLength(isForecast ? 0 : 2)))
             ))
         }
 
@@ -165,6 +163,12 @@ private struct ForecastChart: View {
     private static let labelHeight: CGFloat = 18
     /// The line and the points may stick out of the chart by this distance.
     private static let overflow: CGFloat = 6
+    /// How far the curve goes on above and below the chart while it fades out.
+    private static let fadeDistance: CGFloat = 10
+    /// How far inside the chart the curve starts to fade out.
+    private static let innerFadeDistance: CGFloat = 8
+    /// The colors of the published prices and the forecast blend into each other this far before and after the change.
+    private static let colorBlendDistance: CGFloat = 6
     private static let selectionPointSize: CGFloat = 14
 
     let prices: ForecastChartPrices
@@ -198,7 +202,7 @@ private struct ForecastChart: View {
                 EnergyPriceGraphAxis(metrics: metrics, plotWidth: width)
 
                 ZStack(alignment: .topLeading) {
-                    drawing(metrics: metrics, width: width, rowHeight: rowHeight)
+                    drawing(metrics: metrics, width: width, plotHeight: plotHeight, rowHeight: rowHeight)
 
                     labels(
                         rowHeight: rowHeight,
@@ -212,7 +216,7 @@ private struct ForecastChart: View {
                     }
                 }
                 .frame(width: width, height: plotHeight, alignment: .topLeading)
-                .clipShape(Rectangle().inset(by: -Self.overflow))
+                .clipShape(Rectangle().inset(by: -Self.fadeDistance))
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
@@ -232,9 +236,9 @@ private struct ForecastChart: View {
 
     // MARK: Bars and curve
 
-    private func drawing(metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) -> some View {
+    private func drawing(metrics: EnergyPriceGraphMetrics, width: CGFloat, plotHeight: CGFloat, rowHeight: CGFloat) -> some View {
         Canvas { context, _ in
-            context.translateBy(x: Self.overflow, y: Self.overflow)
+            context.translateBy(x: Self.overflow, y: Self.fadeDistance)
 
             let forecastY = CGFloat(prices.publishedCount) * rowHeight
             let height = CGFloat(prices.hours.count) * rowHeight
@@ -254,6 +258,7 @@ private struct ForecastChart: View {
 
             if curveOpacity < 1 {
                 var bars = context
+                bars.clip(to: Path(CGRect(x: 0, y: 0, width: width, height: plotHeight).insetBy(dx: -Self.overflow, dy: -Self.overflow)))
                 bars.opacity = 1 - curveOpacity
                 for part in parts {
                     let hours = prices.hours.filter { $0.isForecast == part.isForecast }
@@ -267,32 +272,64 @@ private struct ForecastChart: View {
                     points: prices.hours.map {
                         CGPoint(x: metrics.xPosition(for: $0.price, width: width), y: (CGFloat($0.index) + 0.5) * rowHeight)
                     },
-                    height: height
+                    minY: -Self.fadeDistance,
+                    maxY: height + Self.fadeDistance
                 )
                 let area = curve.area(from: zeroX)
-                let lineStyle = StrokeStyle(lineWidth: 3.5, lineCap: .butt, lineJoin: .round)
+                let everything = Path(CGRect(x: 0, y: 0, width: width, height: max(height, plotHeight)).insetBy(dx: -Self.overflow, dy: -Self.fadeDistance))
 
-                for part in parts {
-                    let minY = part.isForecast ? forecastY : 0
-                    let maxY = part.isForecast ? height : forecastY
+                // Without negative prices, zero is at the edge, and the line may stick out there.
+                let halves = zeroX > 0
+                    ? [(isPositive: false, minX: -Self.overflow, maxX: zeroX), (isPositive: true, minX: zeroX, maxX: width + Self.overflow)]
+                    : [(isPositive: true, minX: -Self.overflow, maxX: width + Self.overflow)]
 
-                    // Without negative prices, zero is at the edge, and the line may stick out there.
-                    let halves = zeroX > 0
-                        ? [(part.negative, -Self.overflow, zeroX), (part.positive, zeroX, width + Self.overflow)]
-                        : [(part.positive, -Self.overflow, width + Self.overflow)]
+                func keep(_ colors: [Color], from startY: CGFloat, to endY: CGFloat, in layer: GraphicsContext) {
+                    var layer = layer
+                    layer.blendMode = .destinationIn
+                    layer.fill(everything, with: .linearGradient(
+                        Gradient(colors: colors),
+                        startPoint: CGPoint(x: 0, y: startY),
+                        endPoint: CGPoint(x: 0, y: endY)
+                    ))
+                }
 
-                    for (shading, minX, maxX) in halves {
-                        var curveContext = context
-                        curveContext.clip(to: Path(CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)))
-                        curveContext.opacity = curveOpacity * 0.75
-                        curveContext.fill(area, with: shading)
-                        curveContext.opacity = curveOpacity
-                        curveContext.stroke(curve.path, with: shading, style: lineStyle)
+                var curveContext = context
+                curveContext.opacity = curveOpacity
+                curveContext.drawLayer { layer in
+                    for part in parts {
+                        var partContext = layer
+                        partContext.blendMode = .plusLighter
+                        partContext.drawLayer { partLayer in
+                            for half in halves {
+                                var halfContext = partLayer
+                                let shading = half.isPositive ? part.positive : part.negative
+                                halfContext.clip(to: Path(CGRect(
+                                    x: half.minX,
+                                    y: everything.boundingRect.minY,
+                                    width: half.maxX - half.minX,
+                                    height: everything.boundingRect.height
+                                )))
+                                halfContext.opacity = 0.75
+                                halfContext.fill(area, with: shading)
+                                halfContext.opacity = 1
+                                halfContext.stroke(curve.path, with: shading, style: StrokeStyle(lineWidth: 3.5, lineCap: .butt, lineJoin: .round))
+                            }
+                            keep(
+                                part.isForecast ? [.clear, .black] : [.black, .clear],
+                                from: forecastY - Self.colorBlendDistance,
+                                to: forecastY + Self.colorBlendDistance,
+                                in: partLayer
+                            )
+                        }
                     }
+                    let fade = [0, 0.16, 0.5, 0.84, 1].map { Color.black.opacity($0) }
+                    keep(fade, from: -Self.fadeDistance, to: Self.innerFadeDistance, in: layer)
+                    keep(fade, from: plotHeight + Self.fadeDistance, to: plotHeight - Self.innerFadeDistance, in: layer)
                 }
             }
         }
-        .padding(-Self.overflow)
+        .padding(.horizontal, -Self.overflow)
+        .padding(.vertical, -Self.fadeDistance)
         .accessibilityHidden(true)
     }
 
@@ -504,10 +541,15 @@ private struct ForecastChart: View {
 /// A smooth line from top to bottom through all points. It never goes beyond the prices of neighboring points.
 private struct PriceCurve {
     let path: Path
-    private let height: CGFloat
+    private let minY: CGFloat
+    private let maxY: CGFloat
 
-    init(points: [CGPoint], height: CGFloat) {
-        self.height = height
+    /// - Parameters:
+    ///   - minY: Where the line starts, above the first point.
+    ///   - maxY: Where the line ends, below the last point.
+    init(points: [CGPoint], minY: CGFloat, maxY: CGFloat) {
+        self.minY = minY
+        self.maxY = maxY
 
         guard let first = points.first, let last = points.last else {
             path = Path()
@@ -516,7 +558,11 @@ private struct PriceCurve {
 
         let slopes = zip(points, points.dropFirst()).map { ($1.x - $0.x) / max($1.y - $0.y, 0.001) }
         let tangents = points.indices.map { index -> CGFloat in
-            guard index > 0, index < points.count - 1 else { return 0 }
+            guard index > 0, index < points.count - 1 else {
+                // The line goes on a bit in its direction.
+                let slope = (index == 0 ? slopes.first : slopes.last) ?? 0
+                return min(max(slope / 2, -1), 1)
+            }
             let before = slopes[index - 1]
             let after = slopes[index]
             // The harmonic mean keeps the line between the two prices.
@@ -524,7 +570,7 @@ private struct PriceCurve {
         }
 
         path = Path { path in
-            path.move(to: CGPoint(x: first.x, y: 0))
+            path.move(to: CGPoint(x: first.x - tangents[0] * (first.y - minY), y: minY))
             path.addLine(to: first)
 
             for index in points.indices.dropFirst() {
@@ -539,14 +585,14 @@ private struct PriceCurve {
                 )
             }
 
-            path.addLine(to: CGPoint(x: last.x, y: height))
+            path.addLine(to: CGPoint(x: last.x + tangents[points.count - 1] * (maxY - last.y), y: maxY))
         }
     }
 
     func area(from x: CGFloat) -> Path {
         var area = path
-        area.addLine(to: CGPoint(x: x, y: height))
-        area.addLine(to: CGPoint(x: x, y: 0))
+        area.addLine(to: CGPoint(x: x, y: maxY))
+        area.addLine(to: CGPoint(x: x, y: minY))
         area.closeSubpath()
         return area
     }

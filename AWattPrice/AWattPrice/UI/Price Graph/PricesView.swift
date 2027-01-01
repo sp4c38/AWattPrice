@@ -382,7 +382,7 @@ struct PricesView: View {
             return .easeInOut(duration: 1)
         }
         // The lightning pushes the forecast up from where it strikes.
-        return .timingCurve(0.45, 0.15, 0.3, 1, duration: 1).delay(ForecastLightning.strikeTime)
+        return .timingCurve(0.45, 0.15, 0.3, 1, duration: 1.2).delay(ForecastLightning.strikeTime)
     }
 
     private var graphWithForecast: some View {

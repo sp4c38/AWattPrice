@@ -136,6 +136,7 @@ struct ForecastChartPrices {
         let calendar = Calendar.market
         let timeFormat = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).inMarketTimeZone
         let dayFormat = Date.FormatStyle.dateTime.weekday(.abbreviated).day().inMarketTimeZone
+        let priceFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(2))
         var hours: [Hour] = []
 
         for (index, (price, intervalPrices)) in prices.enumerated() {
@@ -143,8 +144,6 @@ struct ForecastChartPrices {
             let hourOfDay = calendar.component(.hour, from: price.startTime)
             let day = calendar.startOfDay(for: price.startTime)
             let startsOnFullHour = calendar.component(.minute, from: price.startTime) == 0
-            // Decimals would suggest that the forecast is more exact than it is.
-            let priceFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(isForecast ? 0 : 2))
             let intervalText = "\(price.startTime.formatted(timeFormat))-\(price.endTime.formatted(timeFormat))"
 
             hours.append(Hour(

@@ -339,7 +339,8 @@ struct SettingsPageView: View {
     }
 }
 
-/// Names where the data comes from. The CC BY 4.0 licence requires this for the data of the forecast.
+/// Names where the data comes from. For the data of the forecast, the CC BY 4.0 licence requires this,
+/// a link to the licence and a note that the data was changed.
 private struct DataSourcesView: View {
     private struct Source: Identifiable {
         let name: String
@@ -364,6 +365,11 @@ private struct DataSourcesView: View {
             name: "Weather data by Open-Meteo.com",
             content: "Weather forecasts of the European weather centre ECMWF for the AI forecast (CC BY 4.0)".localized(),
             url: "https://open-meteo.com"
+        ),
+        Source(
+            name: "Creative Commons BY 4.0",
+            content: "Licence of the generation, demand and weather data. We have changed the data for the AI forecast.".localized(),
+            url: "https://creativecommons.org/licenses/by/4.0/"
         ),
     ]
 

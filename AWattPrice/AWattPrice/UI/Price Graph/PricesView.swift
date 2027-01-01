@@ -36,7 +36,7 @@ private enum PricesDataMode: String, CaseIterable, Identifiable {
         case .history:
             return "History".localized()
         case .forecast:
-            return "Forecast".localized()
+            return "AI Forecast".localized()
         }
     }
 }
@@ -548,15 +548,7 @@ struct PricesView: View {
 
             Divider()
 
-            todayHistoryDateButton
-
-            recentHistoryDateButtons
-
-            Button {
-                presentHistoryDatePicker()
-            } label: {
-                Label("Custom date".localized(), systemImage: proSupporterStore.hasPro ? "calendar.badge.clock" : "lock")
-            }
+            historyDateButtons
 
             if hasConfiguredFees {
                 Divider()
@@ -591,38 +583,30 @@ struct PricesView: View {
 
             Divider()
 
-            todayHistoryDateButton
-
-            recentHistoryDateButtons
-
-            Button {
-                presentHistoryDatePicker()
-            } label: {
-                Label("Custom date".localized(), systemImage: proSupporterStore.hasPro ? "calendar.badge.clock" : "lock")
-            }
+            historyDateButtons
         } label: {
             label()
         }
     }
 
-    private var todayHistoryDateButton: some View {
+    @ViewBuilder
+    private var historyDateButtons: some View {
         Button {
             selectToday()
         } label: {
             Label("Today".localized(), systemImage: proSupporterStore.hasPro ? "calendar" : "lock")
         }
-    }
 
-    private var recentHistoryDateButtons: some View {
-        ForEach(PriceHistoryDateOptions.recentDates(for: pricingConfiguration.marketArea), id: \.self) { date in
-            Button {
-                selectHistoryDate(date)
-            } label: {
-                Label(
-                    PriceHistoryDateOptions.title(for: date, marketArea: pricingConfiguration.marketArea),
-                    systemImage: proSupporterStore.hasPro ? "calendar" : "lock"
-                )
-            }
+        Button {
+            selectHistoryDate(PriceHistoryDateOptions.latestSelectableDate(for: pricingConfiguration.marketArea))
+        } label: {
+            Label("Yesterday".localized(), systemImage: proSupporterStore.hasPro ? "calendar" : "lock")
+        }
+
+        Button {
+            presentHistoryDatePicker()
+        } label: {
+            Label("Custom date".localized(), systemImage: proSupporterStore.hasPro ? "calendar.badge.clock" : "lock")
         }
     }
 
@@ -915,20 +899,16 @@ private struct ForecastButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: "sparkles")
-                    .symbolEffect(.bounce, options: .speed(0.8), value: isOn)
-
-                Text("Forecast".localized())
-            }
-            .font(.fCaption.weight(.semibold))
-            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(ForecastPalette.gradient))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .contentShape(Capsule())
+            Text("AI Forecast".localized())
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(isOn ? .white : ForecastPalette.accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(ForecastPalette.accent.opacity(isOn ? 1 : 0.12), in: Capsule())
+                // Easier to hit than it looks.
+                .contentShape(Rectangle().inset(by: -10))
         }
         .buttonStyle(.plain)
-        .glassEffect(isOn ? .regular.tint(ForecastPalette.accent).interactive() : .regular.interactive(), in: .capsule)
         .animation(.smooth(duration: 0.35), value: isOn)
         .sensoryFeedback(trigger: isOn) { _, isOn in
             isOn ? .impact(weight: .heavy, intensity: 1) : .impact(weight: .light)
@@ -950,15 +930,6 @@ private enum PriceHistoryDateOptions {
 
     static func selectableRange(for marketArea: MarketArea) -> ClosedRange<Date> {
         Date.distantPast...latestSelectableDate(for: marketArea)
-    }
-
-    static func recentDates(for marketArea: MarketArea) -> [Date] {
-        let calendar = calendar(for: marketArea)
-        let today = today(for: marketArea)
-
-        return (1...4).compactMap { dayOffset in
-            calendar.date(byAdding: .day, value: -dayOffset, to: today)
-        }
     }
 
     static func today(for marketArea: MarketArea) -> Date {

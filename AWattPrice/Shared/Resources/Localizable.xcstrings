@@ -661,6 +661,23 @@
         }
       }
     },
+    "AI Forecast" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Vorhersage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Forecast"
+          }
+        }
+      }
+    },
     "AWattPrice" : {
       "comment" : "SwiftUI literal",
       "localizations" : {
@@ -1955,23 +1972,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Focus modes may silence example notifications."
-          }
-        }
-      }
-    },
-    "Forecast" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vorhersage"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Forecast"
           }
         }
       }

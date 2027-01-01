@@ -57,7 +57,7 @@ struct PriceGraphForecastTransition<Graph: View>: View, Animatable {
                     .padding(.bottom, PricesLayout.graphBottomPadding)
                     .padding(.top, PricesLayout.graphTopPadding)
                     .opacity(reduceMotion ? progress : 1)
-                    .allowsHitTesting(progress == 1)
+                    .allowsHitTesting(progress > 0.5)
             }
 
             graph
@@ -85,15 +85,24 @@ struct ForecastChartPrices {
         var id: Int { index }
     }
 
-    enum Extreme {
-        case lowest
-        case highest
+    /// The hours with the lowest and the highest price.
+    struct Extremes {
+        let lowest: Int?
+        let highest: Int?
+
+        init(hours: some Collection<Hour>) {
+            lowest = hours.min { $0.price < $1.price }?.index
+            highest = hours.max { $0.price < $1.price }?.index
+        }
     }
 
     let hours: [Hour]
     let publishedCount: Int
     let publishedMetrics: EnergyPriceGraphMetrics
     let metrics: EnergyPriceGraphMetrics
+    /// The ones the bar graph shows.
+    let publishedExtremes: Extremes
+    let extremes: Extremes
 
     init(published: [EnergyPricePoint], forecast: [EnergyPricePoint]) {
         let publishedHours = Self.hourlyPrices(published)
@@ -130,6 +139,8 @@ struct ForecastChartPrices {
         publishedCount = publishedHours.count
         publishedMetrics = EnergyPriceGraphMetrics(prices: published)
         metrics = EnergyPriceGraphMetrics(prices: published + forecast)
+        publishedExtremes = Extremes(hours: hours.prefix(publishedHours.count))
+        extremes = Extremes(hours: hours)
     }
 
     private static func hourlyPrices(_ prices: [EnergyPricePoint]) -> [EnergyPricePoint] {
@@ -143,35 +154,6 @@ struct ForecastChartPrices {
             }
             .sorted { $0.startTime < $1.startTime }
     }
-
-    /// The lowest and highest price of every day.
-    func extremes(minimumDistance: Int) -> [Int: Extreme] {
-        var extremes: [Int: Extreme] = [:]
-
-        for dayHours in Dictionary(grouping: hours, by: \.day).values where dayHours.count >= 6 {
-            guard
-                let lowest = dayHours.min(by: { $0.price < $1.price }),
-                let highest = dayHours.max(by: { $0.price < $1.price })
-            else { continue }
-
-            for (hour, extreme) in [(lowest, Extreme.lowest), (highest, .highest)]
-            where extremes.keys.allSatisfy({ abs($0 - hour.index) >= minimumDistance }) {
-                extremes[hour.index] = extreme
-            }
-        }
-
-        return extremes
-    }
-
-    /// The given hour and the same hour of the other days, which makes the days easy to compare.
-    func comparedHours(at index: Int) -> [Hour] {
-        guard hours.indices.contains(index) else { return [] }
-        let selectedHour = hours[index]
-
-        return hours.filter { hour in
-            hour.index == index || (hour.day != selectedHour.day && hour.hourOfDay == selectedHour.hourOfDay)
-        }
-    }
 }
 
 /// Shows the published prices and the forecast following them as one curve from top to bottom.
@@ -183,6 +165,7 @@ private struct ForecastChart: View {
     private static let labelHeight: CGFloat = 18
     /// The line and the points may stick out of the chart by this distance.
     private static let overflow: CGFloat = 6
+    private static let selectionPointSize: CGFloat = 14
 
     let prices: ForecastChartPrices
     /// 0: Like the bar graph. Then the bars are pushed together from below, and at the end they melt into the curve.
@@ -217,15 +200,15 @@ private struct ForecastChart: View {
                 ZStack(alignment: .topLeading) {
                     drawing(metrics: metrics, width: width, rowHeight: rowHeight)
 
+                    labels(
+                        rowHeight: rowHeight,
+                        plotHeight: plotHeight,
+                        // How many hours need to be between two labels so that they don't touch each other.
+                        minimumDistance: max(Int((Self.labelHeight / max(finalRowHeight, 1)).rounded(.up)), 1)
+                    )
+
                     if let selectedIndex {
-                        selectionLabels(at: selectedIndex, rowHeight: rowHeight)
-                    } else {
-                        labels(
-                            rowHeight: rowHeight,
-                            plotHeight: plotHeight,
-                            // How many hours need to be between two labels so that they don't touch each other.
-                            minimumDistance: max(Int((Self.labelHeight / max(finalRowHeight, 1)).rounded(.up)), 1)
-                        )
+                        selection(at: selectedIndex, metrics: metrics, width: width, rowHeight: rowHeight)
                     }
                 }
                 .frame(width: width, height: plotHeight, alignment: .topLeading)
@@ -241,6 +224,7 @@ private struct ForecastChart: View {
                             selectedIndex = nil
                         }
                 )
+                .animation(.easeOut(duration: 0.12), value: selectedIndex)
             }
         }
         .sensoryFeedback(.selection, trigger: selectedIndex) { _, newValue in newValue != nil }
@@ -307,10 +291,6 @@ private struct ForecastChart: View {
                     }
                 }
             }
-
-            if let selectedIndex {
-                drawSelection(at: selectedIndex, in: context, metrics: metrics, width: width, rowHeight: rowHeight)
-            }
         }
         .padding(-Self.overflow)
         .accessibilityHidden(true)
@@ -347,40 +327,41 @@ private struct ForecastChart: View {
         }
     }
 
-    private func drawSelection(at index: Int, in context: GraphicsContext, metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) {
-        for hour in prices.comparedHours(at: index) {
-            let isSelected = hour.index == index
-            let y = (CGFloat(hour.index) + 0.5) * rowHeight
-            let radius: CGFloat = isSelected ? 7.5 : 5.5
-            let circle = Path(ellipseIn: CGRect(
-                x: metrics.xPosition(for: hour.price, width: width) - radius,
-                y: y - radius,
-                width: radius * 2,
-                height: radius * 2
-            ))
-
-            context.fill(
-                Path(CGRect(x: 0, y: y - 0.5, width: width, height: 1)),
-                with: .color(.primary.opacity(isSelected ? 0.5 : 0.25))
-            )
-            context.fill(circle, with: .color(hour.isForecast ? ForecastPalette.accent : EnergyPriceGraphPalette.selectedPositiveFill))
-            context.stroke(circle, with: .color(.white), lineWidth: 2)
-        }
-    }
-
     // MARK: Labels
 
-    private func labels(rowHeight: CGFloat, plotHeight: CGFloat, minimumDistance: Int) -> some View {
-        let extremes = prices.extremes(minimumDistance: minimumDistance)
+    /// Whether the time and the price of an hour are shown when the curve is complete.
+    private func visibleLabels(minimumDistance: Int) -> [Int: (time: Bool, price: Bool)] {
         let interval = minimumDistance <= 3 ? 3 : 6
+        let extremes = Set([prices.extremes.lowest, prices.extremes.highest].compactMap { $0 })
+        let dayStarts = prices.hours.filter { $0.index == 0 || $0.isDayStart }.map(\.index)
+        // A shown hour must not touch the start of a day.
+        let extremesWithTime = extremes.filter { extreme in
+            dayStarts.allSatisfy { $0 == extreme || abs($0 - extreme) >= minimumDistance }
+        }
+        var labels: [Int: (time: Bool, price: Bool)] = [:]
+
+        for hour in prices.hours {
+            func keepsDistance(to indices: some Collection<Int>) -> Bool {
+                indices.allSatisfy { abs($0 - hour.index) >= minimumDistance }
+            }
+
+            let isExtreme = extremes.contains(hour.index)
+            let isRegularTime = hour.hourOfDay.isMultiple(of: interval) && hour.index >= minimumDistance && keepsDistance(to: extremesWithTime)
+            let showsTime = dayStarts.contains(hour.index) || extremesWithTime.contains(hour.index) || isRegularTime
+            labels[hour.index] = (showsTime, isExtreme || (showsTime && keepsDistance(to: extremes)))
+        }
+
+        return labels
+    }
+
+    private func labels(rowHeight: CGFloat, plotHeight: CGFloat, minimumDistance: Int) -> some View {
+        let visibleLabels = visibleLabels(minimumDistance: minimumDistance)
 
         return ForEach(prices.hours) { hour in
-            let y = (CGFloat(hour.index) + 0.5) * rowHeight
-            let showsTime = hour.index == 0
-                || hour.isDayStart
-                || (hour.hourOfDay.isMultiple(of: interval) && hour.index >= minimumDistance)
-            let showsPrice = extremes[hour.index] != nil
-                || (showsTime && extremes.keys.allSatisfy { abs($0 - hour.index) >= minimumDistance })
+            // The first hour is less high than its labels.
+            let y = max((CGFloat(hour.index) + 0.5) * rowHeight, Self.labelHeight / 2)
+            let (showsTime, showsPrice) = visibleLabels[hour.index] ?? (false, false)
+            let isCovered = selectedIndex.map { abs($0 - hour.index) <= minimumDistance } ?? false
 
             if y < plotHeight + Self.labelHeight, showsTime || showsPrice || hourlyLabelOpacity > 0 {
                 HStack(spacing: 4) {
@@ -397,31 +378,53 @@ private struct ForecastChart: View {
 
                     Spacer(minLength: 8)
 
-                    priceBadge(hour, extreme: extremes[hour.index])
+                    priceBadge(hour)
                         .opacity(showsPrice ? 1 : hourlyLabelOpacity)
                         .accessibilityHidden(showsPrice == false)
                 }
                 .modifier(LabelRowModifier(height: Self.labelHeight, centerY: y))
+                .opacity(isCovered ? 0 : 1)
             }
         }
     }
 
-    private func selectionLabels(at index: Int, rowHeight: CGFloat) -> some View {
-        ForEach(prices.comparedHours(at: index)) { hour in
+    // MARK: Selection
+
+    private func selection(at index: Int, metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) -> some View {
+        let hour = prices.hours[index]
+        let y = (CGFloat(index) + 0.5) * rowHeight
+        let maximumLabelY = CGFloat(prices.hours.count) * rowHeight - Self.labelHeight / 2
+
+        return ZStack(alignment: .topLeading) {
+            Rectangle()
+                .fill(.primary.opacity(0.5))
+                .frame(width: width, height: 1)
+                .offset(y: y - 0.5)
+
+            Circle()
+                .fill(hour.isForecast ? ForecastPalette.accent : EnergyPriceGraphPalette.selectedPositiveFill)
+                .stroke(.white, lineWidth: 2)
+                .frame(width: Self.selectionPointSize, height: Self.selectionPointSize)
+                .offset(
+                    x: metrics.xPosition(for: hour.price, width: width) - Self.selectionPointSize / 2,
+                    y: y - Self.selectionPointSize / 2
+                )
+
             HStack(spacing: 4) {
-                timeBadge(hour.intervalText, isSelected: hour.index == index)
-                timeBadge(hour.dayText)
-                if hour.isForecast {
-                    forecastBadge
-                }
+                timeBadge(hour.intervalText, isSelected: true)
+                timeBadge(hour.dayText, isSelected: true)
 
                 Spacer(minLength: 8)
 
-                priceBadge(hour, isSelected: hour.index == index)
+                priceBadge(hour, isSelected: true)
             }
-            .modifier(LabelRowModifier(height: Self.labelHeight, centerY: (CGFloat(hour.index) + 0.5) * rowHeight))
+            .contentTransition(.identity)
+            .modifier(LabelRowModifier(height: Self.labelHeight, centerY: min(max(y, Self.labelHeight / 2), maximumLabelY)))
         }
+        .allowsHitTesting(false)
     }
+
+    // MARK: Badges
 
     private struct LabelRowModifier: ViewModifier {
         let height: CGFloat
@@ -432,6 +435,8 @@ private struct ForecastChart: View {
                 .padding(.leading, EnergyPriceGraphLayout.overlayLeadingPadding)
                 .padding(.trailing, EnergyPriceGraphLayout.overlayTrailingPadding)
                 .frame(height: height)
+                // Keeps a changing text on its background while the row moves.
+                .geometryGroup()
                 .offset(y: centerY - height / 2)
                 .allowsHitTesting(false)
         }
@@ -443,31 +448,40 @@ private struct ForecastChart: View {
     }
 
     private var forecastBadge: some View {
-        Text("Forecast".localized())
+        Text("AI Forecast".localized())
             .foregroundStyle(.white)
             .modifier(BadgeModifier(isSelected: false, background: ForecastPalette.accent))
     }
 
-    private func priceBadge(_ hour: Hour, extreme: ForecastChartPrices.Extreme? = nil, isSelected: Bool = false) -> some View {
-        HStack(spacing: 4) {
-            switch extreme {
-            case .lowest:
-                Image(systemName: "arrow.down.circle.fill")
-                    .foregroundStyle(EnergyPriceGraphPalette.negativeFill)
-                    .opacity(hour.price == prices.publishedLowest ? 1 : progress)
-                    .accessibilityLabel("Lowest price")
-            case .highest:
-                Image(systemName: "arrow.up.circle.fill")
-                    .foregroundStyle(EnergyPriceGraphPalette.selectedPositiveFill)
-                    .opacity(hour.price == prices.publishedHighest ? 1 : progress)
-                    .accessibilityLabel("Highest price")
-            case nil:
-                EmptyView()
-            }
+    private func priceBadge(_ hour: Hour, isSelected: Bool = false) -> some View {
+        HStack(spacing: 0) {
+            extremeIcon("arrow.down.circle.fill", color: EnergyPriceGraphPalette.negativeFill, for: hour, extreme: \.lowest)
+                .accessibilityLabel("Lowest price")
+            extremeIcon("arrow.up.circle.fill", color: EnergyPriceGraphPalette.selectedPositiveFill, for: hour, extreme: \.highest)
+                .accessibilityLabel("Highest price")
 
             Text(hour.priceText)
         }
         .modifier(BadgeModifier(isSelected: isSelected, background: EnergyPriceGraphPalette.valueLabelBackground))
+    }
+
+    /// Moves from the extreme of the published prices to the one of all prices.
+    @ViewBuilder
+    private func extremeIcon(
+        _ systemImage: String,
+        color: Color,
+        for hour: Hour,
+        extreme: KeyPath<ForecastChartPrices.Extremes, Int?>
+    ) -> some View {
+        let visibility = (prices.publishedExtremes[keyPath: extreme] == hour.index ? 1 - progress : 0)
+            + (prices.extremes[keyPath: extreme] == hour.index ? progress : 0)
+
+        if visibility > 0 {
+            Image(systemName: systemImage)
+                .foregroundStyle(color)
+                .opacity(visibility)
+                .frame(width: 17 * visibility, alignment: .leading)
+        }
     }
 
     private struct BadgeModifier: ViewModifier {
@@ -485,11 +499,6 @@ private struct ForecastChart: View {
                 .background(background, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
     }
-}
-
-private extension ForecastChartPrices {
-    var publishedLowest: Double? { hours.prefix(publishedCount).map(\.price).min() }
-    var publishedHighest: Double? { hours.prefix(publishedCount).map(\.price).max() }
 }
 
 /// A smooth line from top to bottom through all points. It never goes beyond the prices of neighboring points.

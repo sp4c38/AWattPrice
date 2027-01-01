@@ -3013,6 +3013,23 @@
         }
       }
     },
+    "New prices are published daily around 1 pm for the next day. The blue ones are estimated in advance by our AI." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Preise erscheinen täglich gegen 13 Uhr für den nächsten Tag. Die blauen hat unsere KI vorab geschätzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New prices are published daily around 1 pm for the next day. The blue ones are estimated in advance by our AI."
+          }
+        }
+      }
+    },
     "Next 12 hours" : {
       "comment" : "Localized returned display text",
       "extractionState" : "stale",

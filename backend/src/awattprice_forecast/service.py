@@ -32,7 +32,7 @@ MODEL_MAX_AGE = pd.Timedelta(days=7)
 # Looking back further than this isn't needed to predict, only to train.
 PREDICTION_DAYS = 50
 PREDICTION_MONTHS = 3
-MODEL_VERSION = 2
+MODEL_VERSION = 3
 
 
 def _now() -> pd.Timestamp:

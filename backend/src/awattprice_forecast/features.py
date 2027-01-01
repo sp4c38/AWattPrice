@@ -63,9 +63,9 @@ def hourly_weather(raw: pd.DataFrame) -> pd.DataFrame:
         speed = np.hypot(raw[f"u|{place}"], raw[f"v|{place}"]) * 3.6
         out[f"wind_{place}"] = turbine_output(speed.reindex(hours).interpolate(limit=6))
         out[f"temp_{place}"] = raw[f"temp|{place}"].reindex(hours).interpolate(limit=6)
-        # Radiation is the average of the three hours before, so it belongs to the middle of them.
+        # Radiation is the average of the three hours before, so it belongs to the hour in the middle, which starts two hours earlier.
         sun = raw[f"sun|{place}"]
-        sun.index = sun.index - pd.Timedelta(hours=1)
+        sun.index = sun.index - pd.Timedelta(hours=2)
         out[f"sun_{place}"] = sun.reindex(hours.union(sun.index)).interpolate(limit=6).reindex(hours)
     return pd.DataFrame(out).astype("float32")
 

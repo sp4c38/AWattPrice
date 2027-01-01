@@ -452,12 +452,22 @@ struct PricesView: View {
     }
 
     private var forecastExplanation: some View {
-        Text("Actual prices come daily around 1 pm.\nBlue is our AI’s estimate, usually close.".localized())
-            .font(.system(size: 12, design: .rounded))
-            .foregroundStyle(.secondary)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .padding(.leading, PricesLayout.statusIndicatorWidth / 2)
+        let text = Text("Official prices come daily around 1 pm.\nBlue shows our AI’s estimates, usually close.".localized())
+
+        return ViewThatFits(in: .horizontal) {
+            ForEach([12, 11, 10.5, 10], id: \.self) { size in
+                text
+                    .font(.system(size: size, design: .rounded))
+                    .fixedSize()
+            }
+
+            // On narrow devices, a third line is easier to read than an even smaller text.
+            text
+                .font(.system(size: 10.5, design: .rounded))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.leading, PricesLayout.statusIndicatorWidth / 2)
     }
 
     private var currentControls: some View {

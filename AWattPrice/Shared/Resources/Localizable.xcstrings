@@ -483,23 +483,6 @@
         }
       }
     },
-    "Actual prices come daily around 1 pm.\nBlue is our AI’s estimate, usually close." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Echte Preise kommen täglich gegen 13 Uhr.\nBlau schätzt unsere KI, meist nah dran."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actual prices come daily around 1 pm.\nBlue is our AI’s estimate, usually close."
-          }
-        }
-      }
-    },
     "Add-ons are applied to prices everywhere throughout AWattPrice." : {
       "comment" : "String.localized()",
       "extractionState" : "stale",
@@ -3573,6 +3556,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Of all intervals"
+          }
+        }
+      }
+    },
+    "Official prices come daily around 1 pm.\nBlue shows our AI’s estimates, usually close." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offizielle Preise kommen täglich gegen 13 Uhr.\nBlau sind die Schätzungen unserer KI, meist nah dran."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Official prices come daily around 1 pm.\nBlue shows our AI’s estimates, usually close."
           }
         }
       }

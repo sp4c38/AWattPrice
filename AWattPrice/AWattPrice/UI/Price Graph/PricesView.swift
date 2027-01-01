@@ -219,10 +219,14 @@ struct PricesView: View {
             let lastPublishedTime = energyDataService.energyData?.prices.map(\.endTime).max()
         else { return [] }
 
+        let prices = forecastData.prices
+            .filter { $0.startTime >= lastPublishedTime }
+            .sorted { $0.startTime < $1.startTime }
+        // The forecast may already be newer than the prices. Wait for the next update then, instead of leaving out a day.
+        guard prices.first?.startTime == lastPublishedTime else { return [] }
+
         return EnergyData.adjustedPrices(
-            forecastData.prices
-                .filter { $0.startTime >= lastPublishedTime }
-                .sorted { $0.startTime < $1.startTime },
+            prices,
             with: temporarilyShowsPricesWithoutFees ? pricingConfigurationWithoutFees : pricingConfiguration
         )
     }

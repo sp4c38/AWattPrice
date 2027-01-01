@@ -168,14 +168,6 @@ struct ForecastChartPrices {
 ///
 /// All prices share one scale, so that they can be compared. The scale and the labels are the ones of the bar graph.
 private struct ForecastChart: View {
-    private typealias Hour = ForecastChartPrices.Hour
-
-    private static let labelHeight: CGFloat = 18
-    /// The labels at the edges may stick out of the chart by this distance.
-    private static let overflow: CGFloat = 6
-    /// The touched bar is thicker, so that its labels fit on it.
-    private static let selectedBarHeight: CGFloat = 24
-
     let prices: ForecastChartPrices
     /// Whether the bar graph shows hours instead of 15-minute prices.
     let startsWithHours: Bool
@@ -183,6 +175,81 @@ private struct ForecastChart: View {
     let progress: CGFloat
 
     @State private var selectedIndex: Int?
+    @State private var focus = ForecastChartFocus()
+
+    var body: some View {
+        ForecastPlot(
+            prices: prices,
+            startsWithHours: startsWithHours,
+            progress: progress,
+            selectedIndex: selectedIndex,
+            focus: focus,
+            select: select
+        )
+        .sensoryFeedback(.selection, trigger: selectedIndex) { _, newValue in newValue != nil }
+    }
+
+    private func select(_ index: Int?) {
+        guard index != selectedIndex else { return }
+
+        if let index, selectedIndex == nil {
+            // The first touched hour grows where it is.
+            focus.position = CGFloat(index)
+        }
+        selectedIndex = index
+
+        // Like in the bar graph.
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.88, blendDuration: 0.06)) {
+            if let index {
+                focus.position = CGFloat(index)
+            }
+            focus.strength = index == nil ? 0 : 1
+        }
+    }
+}
+
+/// Which hour is enlarged. Between two hours, both are partly enlarged.
+private struct ForecastChartFocus {
+    var position: CGFloat = 0
+    /// 0: No hour is enlarged. 1: The hour has its full size.
+    var strength: CGFloat = 0
+
+    /// The height of a row compared to the ones far away from the focus.
+    func weight(at index: Int) -> CGFloat {
+        let distance = abs(CGFloat(index) - position)
+        let focused = EnergyPriceGraphLayout.focusedRowWeight - 1
+        let adjacent = EnergyPriceGraphLayout.adjacentFocusedRowWeight - 1
+        let growth = distance < 1
+            ? focused + (adjacent - focused) * distance
+            : adjacent * max(2 - distance, 0)
+        return 1 + growth * max(strength, 0)
+    }
+}
+
+private struct ForecastPlot: View, Animatable {
+    private typealias Hour = ForecastChartPrices.Hour
+
+    private static let labelHeight: CGFloat = 18
+    /// The labels at the edges may stick out of the chart by this distance.
+    private static let overflow: CGFloat = 6
+
+    let prices: ForecastChartPrices
+    let startsWithHours: Bool
+    let progress: CGFloat
+    let selectedIndex: Int?
+    var focus: ForecastChartFocus
+    let select: (Int?) -> Void
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(focus.position, focus.strength) }
+        set { focus = ForecastChartFocus(position: newValue.first, strength: newValue.second) }
+    }
+
+    /// The hour with the large labels.
+    private var focusedIndex: Int? {
+        let index = Int(focus.position.rounded())
+        return focus.strength > 0 && prices.hours.indices.contains(index) ? index : nil
+    }
 
     /// For the labels that only have enough space in the bar graph.
     private var hourlyLabelOpacity: CGFloat {
@@ -203,10 +270,11 @@ private struct ForecastChart: View {
     private struct Rows {
         private let edges: [CGFloat]
 
-        init(hours: [Hour], split: CGFloat, forecastProgress: CGFloat, plotHeight: CGFloat) {
+        init(hours: [Hour], split: CGFloat, forecastProgress: CGFloat, focus: ForecastChartFocus, plotHeight: CGFloat) {
             let intervalCount = CGFloat(hours.map(\.intervalPrices.count).max() ?? 1)
             let weights = hours.map { hour in
-                hour.isForecast ? 1 : 1 - split * (1 - CGFloat(hour.intervalPrices.count) / intervalCount)
+                focus.weight(at: hour.index)
+                    * (hour.isForecast ? 1 : 1 - split * (1 - CGFloat(hour.intervalPrices.count) / intervalCount))
             }
             let visibleWeight = zip(hours, weights).reduce(0) { $0 + $1.1 * ($1.0.isForecast ? forecastProgress : 1) }
             let unit = plotHeight / max(visibleWeight, 1)
@@ -220,6 +288,15 @@ private struct ForecastChart: View {
         func height(of hour: Hour) -> CGFloat {
             edges[hour.index + 1] - edges[hour.index]
         }
+
+        func index(at y: CGFloat) -> Int? {
+            guard edges.count > 1 else { return nil }
+            return min(max((edges.firstIndex { $0 > y } ?? edges.count) - 1, 0), edges.count - 2)
+        }
+    }
+
+    private func rows(focus: ForecastChartFocus, plotHeight: CGFloat) -> Rows {
+        Rows(hours: prices.hours, split: split, forecastProgress: progress, focus: focus, plotHeight: plotHeight)
     }
 
     var body: some View {
@@ -229,10 +306,7 @@ private struct ForecastChart: View {
                 geometry.size.height - EnergyPriceGraphLayout.axisHeight - EnergyPriceGraphLayout.plotTopPadding,
                 0
             )
-            let forecastCount = prices.hours.count - prices.publishedCount
-            // Without split hours, as prices can only be selected then.
-            let rowHeight = plotHeight / max(CGFloat(prices.publishedCount) + CGFloat(forecastCount) * progress, 1)
-            let rows = Rows(hours: prices.hours, split: split, forecastProgress: progress, plotHeight: plotHeight)
+            let rows = rows(focus: focus, plotHeight: plotHeight)
             let finalRowHeight = plotHeight / CGFloat(max(prices.hours.count, 1))
             let metrics = prices.publishedMetrics.interpolated(to: prices.metrics, progress: progress)
 
@@ -249,8 +323,8 @@ private struct ForecastChart: View {
                         minimumDistance: max(Int((Self.labelHeight / max(finalRowHeight, 1)).rounded(.up)), 1)
                     )
 
-                    if let selectedIndex {
-                        selection(at: selectedIndex, metrics: metrics, width: width, rowHeight: rowHeight)
+                    if let focusedIndex {
+                        focusedLabels(for: prices.hours[focusedIndex], rows: rows)
                     }
                 }
                 .frame(width: width, height: plotHeight, alignment: .topLeading)
@@ -259,17 +333,18 @@ private struct ForecastChart: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            guard rowHeight > 0, prices.hours.isEmpty == false else { return }
-                            selectedIndex = min(max(Int(value.location.y / rowHeight), 0), prices.hours.count - 1)
+                            // Where the hours are going to be, as they may still be moving.
+                            let focus = selectedIndex.map { ForecastChartFocus(position: CGFloat($0), strength: 1) }
+                            select(self.rows(focus: focus ?? ForecastChartFocus(), plotHeight: plotHeight).index(at: value.location.y))
                         }
                         .onEnded { _ in
-                            selectedIndex = nil
+                            select(nil)
                         }
                 )
-                .animation(.easeOut(duration: 0.12), value: selectedIndex)
             }
+            // Everything follows the animated focus and progress.
+            .transaction { $0.animation = nil }
         }
-        .sensoryFeedback(.selection, trigger: selectedIndex) { _, newValue in newValue != nil }
     }
 
     // MARK: Bars
@@ -303,6 +378,15 @@ private struct ForecastChart: View {
                 (forecast.filter { $0.price < 0 }, .color(ForecastPalette.accent)),
             ] {
                 context.fill(path(for: bars, metrics: metrics, width: width), with: shading)
+            }
+
+            for hour in prices.hours {
+                let highlight = focus.strength * (1 - abs(CGFloat(hour.index) - focus.position))
+                guard highlight > 0 else { continue }
+                context.fill(
+                    path(for: self.bars(for: hour, rows: rows), metrics: metrics, width: width),
+                    with: .color(selectedFill(for: hour).opacity(min(highlight, 1)))
+                )
             }
         }
         .accessibilityHidden(true)
@@ -401,7 +485,7 @@ private struct ForecastChart: View {
             // The first hour is less high than its labels.
             let y = max(rows.minY(of: hour) + rows.height(of: hour) * position, Self.labelHeight / 2 * (1 - split))
             let (showsTime, showsPrice) = visibleLabels[hour.index] ?? (false, false)
-            let isCovered = selectedIndex.map { abs($0 - hour.index) <= minimumDistance } ?? false
+            let focusOpacity = hour.index == focusedIndex ? 1 - min(focus.strength, 1) : 1
 
             if y < plotHeight + Self.labelHeight, showsTime || showsPrice || hourlyLabelOpacity > 0 {
                 HStack(spacing: 4) {
@@ -424,36 +508,24 @@ private struct ForecastChart: View {
                 }
                 .modifier(LabelRowModifier(height: Self.labelHeight, centerY: y))
                 // The 15-minute prices only have labels at full hours.
-                .opacity(isCovered ? 0 : (hour.startsOnFullHour ? 1 : 1 - split))
+                .opacity(focusOpacity * (hour.startsOnFullHour ? 1 : 1 - split))
             }
         }
     }
 
     // MARK: Selection
 
-    private func selection(at index: Int, metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) -> some View {
-        let hour = prices.hours[index]
-        let bar = metrics.barFrame(for: hour.price, width: width)
-        let maximumY = CGFloat(prices.hours.count) * rowHeight - Self.selectedBarHeight / 2
-        let centerY = min(max((CGFloat(index) + 0.5) * rowHeight, Self.selectedBarHeight / 2), maximumY)
+    private func focusedLabels(for hour: Hour, rows: Rows) -> some View {
+        HStack(spacing: 4) {
+            timeBadge(hour.intervalText, isSelected: true)
+            timeBadge(hour.dayText, isSelected: true)
 
-        return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(selectedFill(for: hour))
-                .frame(width: bar.width, height: Self.selectedBarHeight)
-                .offset(x: bar.x, y: centerY - Self.selectedBarHeight / 2)
+            Spacer(minLength: 8)
 
-            HStack(spacing: 4) {
-                timeBadge(hour.intervalText, isSelected: true)
-                timeBadge(hour.dayText, isSelected: true)
-
-                Spacer(minLength: 8)
-
-                priceBadge(hour, isSelected: true)
-            }
-            .contentTransition(.identity)
-            .modifier(LabelRowModifier(height: Self.labelHeight, centerY: centerY))
+            priceBadge(hour, isSelected: true)
         }
+        .modifier(LabelRowModifier(height: Self.labelHeight, centerY: rows.minY(of: hour) + rows.height(of: hour) / 2))
+        .opacity(min(focus.strength, 1))
         .allowsHitTesting(false)
     }
 

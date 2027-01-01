@@ -22,6 +22,12 @@ private struct ProGalleryItem: Identifiable, Equatable {
 /// To add a screenshot: add a PNG/JPEG to the asset catalog with the matching `assetName`.
 private let proGalleryItems: [ProGalleryItem] = [
     ProGalleryItem(
+        assetName: "pro_screenshot_forecast",
+        featureName: "AI Forecast",
+        systemImage: "sparkles",
+        tint: ForecastPalette.accent
+    ),
+    ProGalleryItem(
         assetName: "pro_screenshot_price_addons",
         featureName: "Price add-ons",
         systemImage: "sum",

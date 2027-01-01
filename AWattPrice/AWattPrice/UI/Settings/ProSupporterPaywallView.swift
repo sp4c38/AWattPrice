@@ -19,6 +19,12 @@ private struct ProBenefit: Identifiable {
 
 private let proBenefits = [
     ProBenefit(
+        title: "AI Forecast",
+        subtitle: "See expected prices before they are published.",
+        systemImage: "sparkles",
+        tint: ForecastPalette.accent
+    ),
+    ProBenefit(
         title: "Price history",
         subtitle: "Look back at previous days directly in the price graph.",
         systemImage: "clock.arrow.circlepath",

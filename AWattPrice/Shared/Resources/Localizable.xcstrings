@@ -4754,6 +4754,23 @@
         }
       }
     },
+    "See expected prices before they are published." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieh voraussichtliche Preise, bevor sie veröffentlicht werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See expected prices before they are published."
+          }
+        }
+      }
+    },
     "See Pro in action" : {
       "comment" : "Localized custom view text",
       "extractionState" : "stale",

@@ -16,6 +16,7 @@ from awattprice import defaults
 from awattprice import price_database
 from awattprice import utils
 from awattprice.market_areas import MarketArea
+from awattprice_forecast import storage as forecast_storage
 
 
 class MarketPrice:
@@ -147,6 +148,27 @@ async def get_stored_data(area_key: str, config: Config) -> Optional[Box]:
     if payload is None:
         return None
     return _database_payload_to_price_data(payload, area)
+
+
+async def get_released_data(area_key: str, config: Config) -> Optional[Box]:
+    """Get the current prices users may see. A new day appears together with the forecast for the day after it."""
+    normalized_area_key = defaults.normalize_market_area_key(area_key)
+    payload = await asyncio.to_thread(price_database.load_dataset, config, normalized_area_key, "current")
+    if payload is None or not payload["points"]:
+        return None
+    withheld_from = await asyncio.to_thread(
+        forecast_storage.withheld_from,
+        config,
+        normalized_area_key,
+        payload["points"][-1]["end_timestamp"],
+        payload["dataset"]["updated_at"] / 1e9,
+    )
+    if withheld_from is not None:
+        payload["points"] = [point for point in payload["points"] if point["end_timestamp"] <= withheld_from]
+    data = _database_payload_to_price_data(payload, defaults.get_market_area(normalized_area_key))
+    if data is not None:
+        data.waits_for_forecast = withheld_from is not None
+    return data
 
 
 def has_current_price_points(data: Optional[Box], area: MarketArea) -> bool:

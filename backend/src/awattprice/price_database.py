@@ -212,6 +212,13 @@ def load_dataset(config: Config, area_key: str, dataset_key: str) -> Optional[di
     return {"dataset": dict(dataset), "points": [dict(point) for point in points]}
 
 
+def load_update_times(config: Config, dataset_key: str) -> dict[str, int]:
+    """Return when the prices of every area were last changed."""
+    with connect(config) as connection:
+        rows = connection.execute("SELECT area_key, updated_at FROM price_datasets WHERE dataset_key = ?", (dataset_key,)).fetchall()
+    return {row["area_key"]: row["updated_at"] for row in rows}
+
+
 def load_points(config: Config, area_key: str, period_start: int, period_end: int) -> list[dict[str, Any]]:
     """Load all price intervals fully contained in a UTC timestamp range."""
     with connect(config) as connection:

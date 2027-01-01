@@ -66,7 +66,7 @@ async def get_area_prices(area_key: str):
     except KeyError:
         raise HTTPException(404)
 
-    price_data = await prices.get_stored_data(normalized_area_key, config)
+    price_data = await prices.get_released_data(normalized_area_key, config)
 
     if price_data is None or not prices.has_current_price_points(price_data, area):
         logger.warning(f"Couldn't get current price data for area {normalized_area_key}.")
@@ -235,7 +235,7 @@ async def get_notification_example(rule_type: str, request: Request):
     if profile is None:
         raise HTTPException(400)
 
-    price_data = await prices.get_stored_data(profile.general.area, config)
+    price_data = await prices.get_released_data(profile.general.area, config)
     if price_data is None:
         if not force:
             raise HTTPException(503)

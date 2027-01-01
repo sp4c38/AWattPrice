@@ -1,3 +1,4 @@
+import asyncio
 import os
 import tempfile
 import time
@@ -6,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import arrow
 import numpy as np
 import pandas as pd
 
@@ -13,6 +15,11 @@ from box import Box
 from fastapi.testclient import TestClient
 
 from awattprice import api
+from awattprice import defaults
+from awattprice import price_database
+from awattprice import prices
+from awattprice_notifications import prices as notification_prices
+from awattprice_notifications import service as notification_service
 from awattprice_forecast import storage
 
 try:
@@ -50,6 +57,77 @@ class ForecastEndpointTests(unittest.TestCase):
         storage.store(self.config, "AT", forecast(-60))
         self.assertEqual(self.client.get("/prices/AT/forecast").status_code, 404)
         self.assertEqual(self.client.get("/prices/NOWHERE/forecast").status_code, 404)
+
+
+class NewPricesWaitForTheForecastTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.config = Box({"paths": {"data_dir": Path(folder.name), "price_data_dir": Path(folder.name) / "price_data"}})
+        self.area = defaults.get_market_area("AT")
+        self.today = arrow.now(self.area.timezone).floor("day")
+        self.store_prices(days=2)
+
+    def store_prices(self, days: int):
+        points = [
+            Box({"start_timestamp": start, "end_timestamp": start.shift(hours=1), "marketprice": prices.MarketPrice(50, self.area)})
+            for start in arrow.Arrow.range("hour", self.today, self.today.shift(days=days, hours=-1))
+        ]
+        price_database.store_dataset(self.config, "AT", "current", Box({"prices": points, "resolution": "PT60M"}))
+
+    def store_forecast(self, days: int):
+        start = self.today.shift(days=days).int_timestamp
+        storage.store(self.config, "AT", {"prices": [{"start_timestamp": start, "end_timestamp": start + 86400, "marketprice": 1}]})
+
+    def released(self) -> Box:
+        return asyncio.run(prices.get_released_data("AT", self.config))
+
+    def test_tomorrow_appears_together_with_the_forecast_after_it(self):
+        self.store_forecast(days=1)
+        self.assertEqual(self.released().prices[-1].end_timestamp, self.today.shift(days=1))
+        self.assertTrue(self.released().waits_for_forecast)
+        self.store_forecast(days=2)
+        self.assertEqual(self.released().prices[-1].end_timestamp, self.today.shift(days=2))
+        self.assertFalse(self.released().waits_for_forecast)
+
+    def test_the_refresher_always_sees_all_prices(self):
+        self.store_forecast(days=1)
+        stored = asyncio.run(prices.get_stored_data("AT", self.config))
+        self.assertEqual(stored.prices[-1].end_timestamp, self.today.shift(days=2))
+
+    def test_prices_dont_wait_without_a_forecast_or_too_long(self):
+        self.assertEqual(self.released().prices[-1].end_timestamp, self.today.shift(days=2))
+        self.store_forecast(days=0)
+        self.assertFalse(self.released().waits_for_forecast)
+        self.store_forecast(days=1)
+        with patch.object(storage, "MAX_WAIT_SECONDS", -1):
+            self.assertEqual(self.released().prices[-1].end_timestamp, self.today.shift(days=2))
+
+    def test_notifications_wait_too_and_are_sent_afterwards(self):
+        rules = {"price_below": {"active": True}, "price_above": {"active": False}, "daily_summary": {"active": False}}
+        profiles = Box({"list_profiles": lambda: [Box({"general": {"area": "AT"}, "rules": rules})]})
+        asyncio.run(self.write_refresh_time())
+        sent = []
+
+        async def deliver(_store, _config, _profiles, areas_prices):
+            sent.append(list(areas_prices))
+            return 1, 0
+
+        with patch.object(notification_service.payloads, "deliver_notifications", deliver):
+            self.store_forecast(days=1)
+            result = asyncio.run(notification_service.run_worker_cycle(self.config, profiles))
+            self.assertEqual((result["reason"], sent), (notification_service.WAITING_REASON, []))
+            self.store_forecast(days=2)
+            result = asyncio.run(notification_service.run_worker_cycle(self.config, profiles))
+            self.assertEqual((result["reason"], sent), ("delivered", [["AT"]]))
+            asyncio.run(notification_service.run_worker_cycle(self.config, profiles))
+            self.assertEqual(len(sent), 1)
+
+    async def write_refresh_time(self):
+        from awattprice_refresher import prices as refresher_prices
+
+        self.config.paths.price_data_dir.mkdir(parents=True, exist_ok=True)
+        await refresher_prices.update_last_update_time("AT", self.config)
 
 
 @unittest.skipIf(features is None, "needs the packages for the forecast")
@@ -116,6 +194,37 @@ class ForecastInputTests(unittest.TestCase):
             self.assertTrue(forecaster.training_due(night))
             self.assertFalse(forecaster.training_due(night + pd.Timedelta(hours=9)))
             self.assertFalse(forecaster.training_due(night - pd.Timedelta(days=1)))
+            # Also a week after a first training in the afternoon, and not a day later.
+            trained = (night - pd.Timedelta(days=7) + pd.Timedelta(hours=14)).timestamp()
+            os.utime(forecaster._model_path, (trained, trained))
+            self.assertTrue(forecaster.training_due(night))
+            self.assertFalse(forecaster.training_due(night - pd.Timedelta(days=1)))
+
+    def test_new_prices_are_predicted_at_once_and_with_all_neighbours(self):
+        with tempfile.TemporaryDirectory() as folder:
+            forecaster = service.Forecaster(Box({"paths": {"data_dir": folder}}))
+            forecaster._model_path.write_bytes(b"")
+            before = {"DE-LU": self.price[self.before], "AT": self.price[self.before]}
+            longer = {**before, "DE-LU": self.price[self.weather.index < (self.day + features.ONE_DAY).tz_localize(features.TIMEZONE)]}
+            calls = []
+
+            def predict(_model, prices):
+                calls.append(sorted(prices))
+                forecaster.predicted_days = {key: service.next_day(series) for key, series in prices.items()}
+                forecaster.predicted_weather_time = forecaster.weather_time
+
+            def update_sources():
+                calls.append("sources")
+                forecaster.weather = self.weather
+
+            with (
+                patch.object(forecaster, "predict", predict), patch.object(forecaster, "_update_sources", update_sources),
+                patch.object(forecaster, "_load_model", lambda: object()), patch.object(forecaster, "training_due", lambda _now: False),
+            ):
+                for prices_now in (before, before, longer):
+                    with patch.object(forecaster, "_load_all_prices", lambda: prices_now):
+                        forecaster.run_once()
+            self.assertEqual(calls, ["sources", ["AT", "DE-LU"], "sources", ["AT", "DE-LU"]])
 
 
 if __name__ == "__main__":

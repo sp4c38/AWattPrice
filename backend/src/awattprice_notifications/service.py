@@ -20,6 +20,7 @@ from box import Box
 
 NOTIFICATION_INTERVAL_SECONDS = 10 * 60
 SCHEDULER_POLL_SECONDS = 60
+WAITING_REASON = "waiting_for_forecast"
 STATE_FILE_NAME = "notifications-state.json"
 _STATE_ATTRS = ("last_run_at",)
 
@@ -94,6 +95,10 @@ async def run_worker_cycle(config, profile_store: notification_profiles.Notifica
     if len(areas_prices) == 0:
         logger.warning("No current price data for all checked areas.")
         return {"reason": "no_price_data", "active_area_count": len(active_areas), "updated_area_count": 0, "notification_count": 0, "error_count": 0}
+
+    if any(area_prices.get("waits_for_forecast") for area_prices in areas_prices.values()):
+        logger.debug("New prices wait for their forecast.")
+        return {"reason": WAITING_REASON, "active_area_count": len(active_areas), "updated_area_count": 0, "notification_count": 0, "error_count": 0}
 
     updated_areas = await prices.get_updated_areas(config, areas_prices)
     if not updated_areas:
@@ -204,7 +209,8 @@ async def main(run_once: bool = False):
                 error_count=result["error_count"],
                 status_code=0,
             )
-            if not run_once:
+            # While new prices wait for their forecast, look again after a minute instead of a whole interval.
+            if not run_once and result["reason"] != WAITING_REASON:
                 state.last_run_at = current
                 save_state(state, config)
         if run_once:

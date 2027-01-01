@@ -27,11 +27,12 @@ AREAS = {
     "HU": "HU", "SI": "SI",
 }
 CHECK_INTERVAL_SECONDS = 5 * 60
+# New prices are only published together with their forecast, so they have to be noticed quickly.
+NEW_PRICES_INTERVAL_SECONDS = 5
 # New weather forecasts appear every six hours.
 WEATHER_MAX_AGE = pd.Timedelta(hours=3)
 GENERATION_MAX_AGE = pd.Timedelta(hours=24)
-# A bit less than a week, so that the training always starts in the same hour of the same night.
-MODEL_MAX_AGE = pd.Timedelta(days=6, hours=12)
+MODEL_MAX_AGE_DAYS = 7
 # The hour with the fewest requests, in local time.
 TRAINING_HOUR = 3
 # Looking back further than this isn't needed to predict, only to train.
@@ -74,7 +75,8 @@ class Forecaster:
         self.weather: Optional[pd.DataFrame] = None
         self.generation: Optional[dict[str, pd.DataFrame]] = None
         self.weather_time = self.generation_time = None
-        self.predicted: dict[str, tuple] = {}
+        self.predicted_days: dict[str, pd.Timestamp] = {}
+        self.predicted_weather_time = None
 
     @property
     def _model_path(self) -> Path:
@@ -104,8 +106,9 @@ class Forecaster:
         """Without a model, train at once. Otherwise only replace an old one at night."""
         if not self._model_path.exists():
             return True
-        age = now - pd.Timestamp(self._model_path.stat().st_mtime, unit="s", tz="UTC")
-        return age > MODEL_MAX_AGE and now.tz_convert(features.TIMEZONE).hour == TRAINING_HOUR
+        trained = pd.Timestamp(self._model_path.stat().st_mtime, unit="s", tz="UTC").tz_convert(features.TIMEZONE)
+        local = now.tz_convert(features.TIMEZONE)
+        return local.hour == TRAINING_HOUR and (local.date() - trained.date()).days >= MODEL_MAX_AGE_DAYS
 
     def train(self, prices: dict[str, pd.Series]) -> PriceModel:
         started = time.monotonic()
@@ -127,6 +130,7 @@ class Forecaster:
         return model
 
     def predict(self, model: PriceModel, prices: dict[str, pd.Series]) -> None:
+        """Predict all areas at once, because each one also depends on the latest prices of its neighbours."""
         last_day = max(next_day(series) for series in prices.values())
         weather = self._weather_until(last_day)
         shared = features.shared_inputs(weather, self.generation, _months(weather, last_day)[-PREDICTION_MONTHS:])
@@ -151,7 +155,7 @@ class Forecaster:
                     for start, price in zip(table.time, model.predict(table))
                 ],
             })
-            self.predicted[key] = (day, self.weather_time)
+        self.predicted_days, self.predicted_weather_time = days, self.weather_time
         logger.info(f"Predicted {len(prices)} areas.")
 
     def _load_all_prices(self) -> dict[str, pd.Series]:
@@ -169,7 +173,10 @@ class Forecaster:
             logger.info("There are no archived prices yet.")
             return
 
-        self._update_sources()
+        days = {key: next_day(series) for key, series in prices.items()}
+        if self.weather is None or days == self.predicted_days:
+            # Otherwise new prices are waiting for their forecast. Then the weather can be loaded afterwards.
+            self._update_sources()
         if self.training_due(_now()):
             # In a process of its own, so that the memory is free again afterwards.
             result = subprocess.run([sys.executable, "-m", "awattprice_forecast.service", "train"], check=False)
@@ -178,9 +185,18 @@ class Forecaster:
         model = self._load_model()
         if model is None:
             return
-        outdated = {key: series for key, series in prices.items() if self.predicted.get(key) != (next_day(series), self.weather_time)}
-        if outdated:
-            self.predict(model, outdated)
+        if (days, self.weather_time) != (self.predicted_days, self.predicted_weather_time):
+            self.predict(model, prices)
+
+    def price_update_times(self) -> dict[str, int]:
+        times = price_database.load_update_times(self.config, "current")
+        return {key: times.get(key) for key in AREAS}
+
+    def wait_for_new_prices(self, known: dict[str, int]) -> None:
+        """Wait until prices changed, but not longer than the normal interval."""
+        end = time.monotonic() + CHECK_INTERVAL_SECONDS
+        while time.monotonic() < end and self.price_update_times() == known:
+            time.sleep(NEW_PRICES_INTERVAL_SECONDS)
 
 
 def main() -> None:
@@ -191,12 +207,19 @@ def main() -> None:
         forecaster.train_once()
         return
     while True:
+        known = None
         try:
+            # Read before the prices, so that none which arrive in the meantime are missed.
+            known = forecaster.price_update_times()
             forecaster.run_once()
         except Exception as error:
             # The app keeps the last forecast, or shows none once it is over.
             logger.exception(f"Couldn't update the forecast: {error}.")
-        time.sleep(CHECK_INTERVAL_SECONDS)
+        try:
+            forecaster.wait_for_new_prices(known)
+        except Exception as error:
+            logger.exception(f"Couldn't check for new prices: {error}.")
+            time.sleep(CHECK_INTERVAL_SECONDS)
 
 
 if __name__ == "__main__":

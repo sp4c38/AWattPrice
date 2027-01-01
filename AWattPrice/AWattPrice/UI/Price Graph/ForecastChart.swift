@@ -237,8 +237,6 @@ private struct ForecastChart: View {
                 .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: zeroX, y: 0), endPoint: CGPoint(x: maximumX, y: 0))
             }
 
-            drawDayLines(in: context, metrics: metrics, width: width, rowHeight: rowHeight)
-
             let published = prices.hours.prefix(prices.publishedCount)
             let forecast = prices.hours.dropFirst(prices.publishedCount)
 
@@ -267,18 +265,6 @@ private struct ForecastChart: View {
                     style: .continuous
                 )
             }
-        }
-    }
-
-    private func drawDayLines(in context: GraphicsContext, metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) {
-        let height = EnergyPriceGraphLayout.dayLineHeight
-
-        for (lastHour, firstHour) in zip(prices.hours, prices.hours.dropFirst()) where firstHour.isDayStart {
-            guard let line = metrics.dayLine(between: lastHour.price, and: firstHour.price, width: width) else { continue }
-            context.fill(
-                Path(CGRect(x: line.x, y: CGFloat(firstHour.index) * rowHeight - height / 2, width: line.width, height: height)),
-                with: .color(EnergyPriceGraphPalette.dayLine)
-            )
         }
     }
 

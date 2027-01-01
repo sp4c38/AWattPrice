@@ -33,7 +33,7 @@ struct ForecastLightning: View {
     let startDate: Date
 
     private var strike: CGPoint {
-        CGPoint(x: ground.minX + ground.width * 0.42, y: ground.maxY - PricesLayout.graphBottomPadding)
+        CGPoint(x: ground.midX, y: ground.maxY - PricesLayout.graphBottomPadding)
     }
 
     var body: some View {

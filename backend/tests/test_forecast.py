@@ -1,3 +1,4 @@
+import os
 import tempfile
 import time
 import unittest
@@ -103,6 +104,18 @@ class ForecastInputTests(unittest.TestCase):
 
     def test_next_day_follows_the_last_price(self):
         self.assertEqual(service.next_day(self.price[self.before]), self.day)
+
+    def test_trains_at_once_without_a_model_and_otherwise_only_at_night(self):
+        with tempfile.TemporaryDirectory() as folder:
+            forecaster = service.Forecaster(Box({"paths": {"data_dir": folder}}))
+            night = pd.Timestamp("2026-07-10 03:20", tz=features.TIMEZONE)
+            self.assertTrue(forecaster.training_due(night + pd.Timedelta(hours=9)))
+            forecaster._model_path.write_bytes(b"")
+            trained = (night - pd.Timedelta(days=7)).timestamp()
+            os.utime(forecaster._model_path, (trained, trained))
+            self.assertTrue(forecaster.training_due(night))
+            self.assertFalse(forecaster.training_due(night + pd.Timedelta(hours=9)))
+            self.assertFalse(forecaster.training_due(night - pd.Timedelta(days=1)))
 
 
 if __name__ == "__main__":

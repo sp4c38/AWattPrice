@@ -69,7 +69,7 @@ market area to `data/forecast/`, and `GET /prices/{area_key}/forecast` returns i
 It has its own container, so that training can't slow down the API.
 
 - Weather forecasts are loaded every 3 hours, generation and demand once a day.
-- One model for all areas is trained once a week with all data since March 2024, which takes a few minutes.
+- One model for all areas is trained once a week between 3 and 4 o'clock at night with all archived prices. It uses one core.
 - A new prediction is made as soon as there are new prices or a new weather forecast.
 
 Both data sources need no key, but their license (CC BY 4.0) requires that the app names them:

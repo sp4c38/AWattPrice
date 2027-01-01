@@ -1,5 +1,7 @@
-"""Keeps the price forecasts up to date: trains once a week and predicts the day after the last published prices."""
+"""Keeps the price forecasts up to date: trains once a week at night and predicts the day after the last published prices."""
 import pickle
+import subprocess
+import sys
 import time
 
 from pathlib import Path
@@ -28,7 +30,10 @@ CHECK_INTERVAL_SECONDS = 5 * 60
 # New weather forecasts appear every six hours.
 WEATHER_MAX_AGE = pd.Timedelta(hours=3)
 GENERATION_MAX_AGE = pd.Timedelta(hours=24)
-MODEL_MAX_AGE = pd.Timedelta(days=7)
+# A bit less than a week, so that the training always starts in the same hour of the same night.
+MODEL_MAX_AGE = pd.Timedelta(days=6, hours=12)
+# The hour with the fewest requests, in local time.
+TRAINING_HOUR = 3
 # Looking back further than this isn't needed to predict, only to train.
 PREDICTION_DAYS = 50
 PREDICTION_MONTHS = 3
@@ -90,10 +95,17 @@ class Forecaster:
         return self.weather[self.weather.index < (day + features.ONE_DAY).tz_localize(features.TIMEZONE)]
 
     def _load_model(self) -> Optional[PriceModel]:
-        if not self._model_path.exists() or time.time() - self._model_path.stat().st_mtime > MODEL_MAX_AGE.total_seconds():
+        if not self._model_path.exists():
             return None
         with self._model_path.open("rb") as file:
             return pickle.load(file)
+
+    def training_due(self, now: pd.Timestamp) -> bool:
+        """Without a model, train at once. Otherwise only replace an old one at night."""
+        if not self._model_path.exists():
+            return True
+        age = now - pd.Timestamp(self._model_path.stat().st_mtime, unit="s", tz="UTC")
+        return age > MODEL_MAX_AGE and now.tz_convert(features.TIMEZONE).hour == TRAINING_HOUR
 
     def train(self, prices: dict[str, pd.Series]) -> PriceModel:
         started = time.monotonic()
@@ -108,6 +120,9 @@ class Forecaster:
         with temporary.open("wb") as file:
             pickle.dump(model, file)
         temporary.replace(self._model_path)
+        for path in self.folder.glob("model-*.pickle"):
+            if path != self._model_path:
+                path.unlink()
         logger.info(f"Trained with {len(table)} hours in {time.monotonic() - started:.0f} seconds.")
         return model
 
@@ -139,16 +154,30 @@ class Forecaster:
             self.predicted[key] = (day, self.weather_time)
         logger.info(f"Predicted {len(prices)} areas.")
 
+    def _load_all_prices(self) -> dict[str, pd.Series]:
+        prices = {key: load_prices(self.config, key) for key in AREAS}
+        return {key: series for key, series in prices.items() if len(series) > 24 * 60}
+
+    def train_once(self) -> None:
+        self._update_sources()
+        self.train(self._load_all_prices())
+
     def run_once(self) -> None:
         """Do what is due: nothing, a new prediction, or training and a prediction."""
-        prices = {key: load_prices(self.config, key) for key in AREAS}
-        prices = {key: series for key, series in prices.items() if len(series) > 24 * 60}
+        prices = self._load_all_prices()
         if not prices:
             logger.info("There are no archived prices yet.")
             return
 
         self._update_sources()
-        model = self._load_model() or self.train(prices)
+        if self.training_due(_now()):
+            # In a process of its own, so that the memory is free again afterwards.
+            result = subprocess.run([sys.executable, "-m", "awattprice_forecast.service", "train"], check=False)
+            if result.returncode:
+                logger.error(f"The training failed with code {result.returncode}.")
+        model = self._load_model()
+        if model is None:
+            return
         outdated = {key: series for key, series in prices.items() if self.predicted.get(key) != (next_day(series), self.weather_time)}
         if outdated:
             self.predict(model, outdated)
@@ -158,6 +187,9 @@ def main() -> None:
     config = configurator.get_config()
     configurator.configure_loguru(SERVICE_NAME, config)
     forecaster = Forecaster(config)
+    if sys.argv[1:] == ["train"]:
+        forecaster.train_once()
+        return
     while True:
         try:
             forecaster.run_once()

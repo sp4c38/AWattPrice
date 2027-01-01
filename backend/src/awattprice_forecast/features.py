@@ -103,7 +103,7 @@ def estimate_generation(weather: pd.DataFrame, real: pd.DataFrame, names, months
         def fit(rows):
             rows = rows & complete & y.notna()
             if kind == "load":
-                model = lgb.LGBMRegressor(n_estimators=300, learning_rate=0.05, num_leaves=31, min_child_samples=30, verbose=-1, n_jobs=2)
+                model = lgb.LGBMRegressor(n_estimators=300, learning_rate=0.05, num_leaves=31, min_child_samples=30, verbose=-1, n_jobs=1)
             else:
                 model = make_pipeline(StandardScaler(), RidgeCV(np.logspace(0, 4, 9)))
             return model.fit(x[rows], y[rows])

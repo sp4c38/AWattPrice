@@ -472,7 +472,7 @@ struct PricesView: View {
     private var forecastButton: some View {
         ForecastButton(isOn: dataMode == .forecast) {
             if dataMode == .forecast {
-                resetToCurrentPrices()
+                dataMode = .current
             } else {
                 showForecast()
             }
@@ -856,7 +856,6 @@ struct PricesView: View {
     }
 
     private func showForecast() {
-        temporarilyShowsPricesWithoutFees = false
         dataMode = .forecast
         lightningDate = reduceMotion ? nil : Date()
     }

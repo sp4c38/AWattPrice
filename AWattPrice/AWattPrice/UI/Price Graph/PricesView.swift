@@ -127,6 +127,7 @@ private struct DayDragGesture: UIGestureRecognizerRepresentable {
 
 struct PricesView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var energyDataService: EnergyDataService
     @EnvironmentObject private var settingsManager: SettingsManager
     @EnvironmentObject private var proSupporterStore: ProSupporterStore
@@ -144,6 +145,8 @@ struct PricesView: View {
     @State private var datePickerHistoryDate = PriceHistoryDateOptions.defaultDate
     @State private var showsDisplayIntervalInfo = false
     @State private var temporarilyShowsPricesWithoutFees = false
+    /// When the lightning of the forecast button started, as long as it is visible.
+    @State private var lightningDate: Date?
 
     private var pricingConfiguration: PricingConfiguration {
         settingsManager.setting.pricingConfiguration
@@ -308,8 +311,26 @@ struct PricesView: View {
             .animation(.easeInOut, value: hasVisiblePriceData)
             .animation(.easeInOut, value: hasForecast)
             .appScreenBackground()
+            .overlayPreferenceValue(ForecastButtonCenterKey.self) { buttonCenter in
+                GeometryReader { geometry in
+                    if let buttonCenter, let lightningDate {
+                        ForecastLightning(origin: geometry[buttonCenter], startDate: lightningDate)
+                    }
+                }
+                .ignoresSafeArea()
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
+        }
+        .task(id: lightningDate) {
+            guard lightningDate != nil else { return }
+            try? await Task.sleep(for: .seconds(ForecastLightning.duration))
+            guard Task.isCancelled == false else { return }
+            lightningDate = nil
+        }
+        .onChange(of: dataMode) { _, newMode in
+            guard newMode != .forecast else { return }
+            lightningDate = nil
         }
         .task(id: historyRequestKey) {
             await loadHistoryIfNeeded()
@@ -343,6 +364,7 @@ struct PricesView: View {
             enlargesHourlyPricesOnInteraction: enlargeHourlyPricesOnInteraction,
             showsForecast: dataMode == .forecast
         )
+            .modifier(LightningShakeModifier(trigger: lightningDate))
             .padding(.leading, PricesLayout.graphLeadingPadding)
             .padding(.trailing, PricesLayout.graphTrailingPadding)
             .padding(.bottom, PricesLayout.graphBottomPadding)
@@ -464,6 +486,7 @@ struct PricesView: View {
                     showForecast()
                 }
             }
+            .anchorPreference(key: ForecastButtonCenterKey.self, value: .center) { $0 }
         }
         .padding(.trailing, PricesLayout.graphTrailingPadding)
         .padding(.bottom, PricesLayout.graphBottomPadding)
@@ -853,6 +876,7 @@ struct PricesView: View {
     private func showForecast() {
         temporarilyShowsPricesWithoutFees = false
         dataMode = .forecast
+        lightningDate = reduceMotion ? nil : Date()
     }
 
     private func changeDay(by dayOffset: Int) {
@@ -928,7 +952,9 @@ private struct ForecastButton: View {
         .buttonStyle(.plain)
         .glassEffect(isOn ? .regular.tint(EnergyPriceGraphPalette.forecastAccent).interactive() : .regular.interactive(), in: .capsule)
         .animation(.smooth(duration: 0.35), value: isOn)
-        .sensoryFeedback(.impact(weight: .light), trigger: isOn)
+        .sensoryFeedback(trigger: isOn) { _, isOn in
+            isOn ? .impact(weight: .heavy, intensity: 1) : .impact(weight: .light)
+        }
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

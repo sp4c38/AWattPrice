@@ -748,7 +748,7 @@ private struct ForecastRevealModifier: ViewModifier {
                 Rectangle()
                     .scaleEffect(x: isHidden ? 0.02 : 1, anchor: .leading)
             }
-            .brightness(isHidden ? 0.35 : 0)
+            .brightness(isHidden ? 0.5 : 0)
             .opacity(isHidden ? 0 : 1)
             .onAppear {
                 guard isEnabled else { return }
@@ -1215,7 +1215,7 @@ struct EnergyPriceGraph: View {
                         HStack {
                             Spacer(minLength: 0)
 
-                            EnergyPriceValueBadge(row: row)
+                            EnergyPriceValueBadge(row: row, showsForecast: showsForecast)
                         }
                         .padding(.leading, EnergyPriceGraphLayout.overlayLeadingPadding)
                         .padding(.trailing, EnergyPriceGraphLayout.overlayTrailingPadding)

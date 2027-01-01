@@ -10,6 +10,7 @@
 		02A564EE1DBA47DCD13CE399 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09B8A781BFC660F0533130E9 /* NotificationService.swift */; };
 		0E3EB76E159021A4574B6416 /* EasyIntervalPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6AD0D0B3D95E6C7BB20D726 /* EasyIntervalPicker.swift */; };
 		0F40C45BA00F72E80C519F96 /* PricesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E9C4F8C140D86F7F4233532 /* PricesView.swift */; };
+		5B0F1A6C2D9E47A3B8C1D2E5 /* ForecastLightning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B0F1A6C2D9E47A3B8C1D2E4 /* ForecastLightning.swift */; };
 		1CCDA78DC9491A406AB24B42 /* EasyIntervalPickerRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C5F824C94B9912B11853532 /* EasyIntervalPickerRepresentable.swift */; };
 		1D6A3E2B9C4F4185A2B7D930 /* InsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A93F0D1C8B24D479E5A0123 /* InsightsView.swift */; };
 		7C3100012FC5000100000001 /* PriceHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C3100022FC5000100000001 /* PriceHistoryView.swift */; };
@@ -144,6 +145,7 @@
 		3986605FAA7AF18D5AF2CB37 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		3CCBC50D92AE763388DAAB90 /* NotificationConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationConfiguration.swift; sourceTree = "<group>"; };
 		3E9C4F8C140D86F7F4233532 /* PricesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PricesView.swift; sourceTree = "<group>"; };
+		5B0F1A6C2D9E47A3B8C1D2E4 /* ForecastLightning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForecastLightning.swift; sourceTree = "<group>"; };
 		3EF4803E3C737282BE08A7A8 /* TimeRangeInputField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeRangeInputField.swift; sourceTree = "<group>"; };
 		404CC5EAC0C3630A020070B0 /* InputFieldStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputFieldStyles.swift; sourceTree = "<group>"; };
 		4CAEECA30ABDB0DF6C9DB6DA /* EnergyPriceGraph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyPriceGraph.swift; sourceTree = "<group>"; };
@@ -511,6 +513,7 @@
 		AAFDE64BA82300805406C499 /* Price Graph */ = {
 			isa = PBXGroup;
 			children = (
+				5B0F1A6C2D9E47A3B8C1D2E4 /* ForecastLightning.swift */,
 				3E9C4F8C140D86F7F4233532 /* PricesView.swift */,
 				A0EEAF1E35084AD2316B5129 /* Energy Price Graph */,
 			);
@@ -767,6 +770,7 @@
 				C217F2DAE2765BCCBD3374A6 /* EnergyPriceGraph.swift in Sources */,
 				F86BCBE37F4FCFD4F68C99B2 /* Environment.swift in Sources */,
 				2AB8E54B3F4BB4E1E64CA519 /* Font.swift in Sources */,
+				5B0F1A6C2D9E47A3B8C1D2E5 /* ForecastLightning.swift in Sources */,
 				0F40C45BA00F72E80C519F96 /* PricesView.swift in Sources */,
 				F9DE0E07C58B34E50ED56EE7 /* HelpAndSuggestionView.swift in Sources */,
 				6AB9A889E5A3A17EBB1AF725 /* InputFieldStyles.swift in Sources */,

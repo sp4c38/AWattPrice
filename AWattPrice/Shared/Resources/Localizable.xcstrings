@@ -3560,19 +3560,19 @@
         }
       }
     },
-    "Official prices come daily around 2 pm.\nBlue shows our AI’s estimates, usually close." : {
+    "Official prices come daily around 2 pm.\nBlue shows our AI’s estimates." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offizielle Preise kommen täglich gegen 14 Uhr.\nBlau sind Schätzungen unserer KI, oft nah dran."
+            "value" : "Offizielle Preise kommen täglich gegen 14 Uhr.\nBlau sind Schätzungen unserer KI."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Official prices come daily around 2 pm.\nBlue shows our AI’s estimates, usually close."
+            "value" : "Official prices come daily around 2 pm.\nBlue shows our AI’s estimates."
           }
         }
       }

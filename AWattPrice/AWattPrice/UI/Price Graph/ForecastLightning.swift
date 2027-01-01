@@ -23,7 +23,7 @@ struct ForecastLightningAnchorsKey: PreferenceKey {
 
 /// Short anime-style lightning from the forecast button to the bottom of the graph, where the predicted prices come up.
 struct ForecastLightning: View {
-    static let duration: TimeInterval = 1.15
+    static let duration: TimeInterval = 1
     /// When the lightning reaches the bottom of the graph.
     static let strikeTime: TimeInterval = 0.13
 
@@ -42,7 +42,7 @@ struct ForecastLightning: View {
                 let time = timeline.date.timeIntervalSince(startDate)
                 guard time >= 0, time < Self.duration else { return }
 
-                context.opacity = 0.88
+                context.opacity = 0.8
                 drawGlow(at: time - Self.strikeTime, in: &context)
                 drawBolt(at: time, in: &context)
                 drawImpactStar(at: time - Self.strikeTime, in: &context)
@@ -98,13 +98,13 @@ private extension ForecastLightning {
     }
 
     func drawBolt(at time: TimeInterval, in context: inout GraphicsContext) {
-        let hold = 0.29
+        let hold = 0.22
         let fading = max(0, time - Self.strikeTime - hold) / 0.21
         guard fading < 1 else { return }
 
         let progress = min(time / Self.strikeTime, 1)
         // Gets thinner instead of more transparent, which keeps the edges sharp.
-        let width = 11.5 * (1 - fading)
+        let width = 8.5 * (1 - fading)
         var random = DrawingRandom(0, drawing(at: time))
         // The button is on the right, so the way down bends to the left to fill the graph more evenly.
         let main = zigzag(from: origin, to: strike, amount: 24, bend: ground.width * 0.13, using: &random)
@@ -128,7 +128,7 @@ private extension ForecastLightning {
         }
 
         context.drawLayer { layer in
-            layer.addFilter(.blur(radius: 12))
+            layer.addFilter(.blur(radius: 9))
             layer.fill(outlines, with: .color(Self.electric.opacity(0.6)))
         }
         context.fill(outlines, with: .color(Self.outline))
@@ -211,7 +211,7 @@ private extension ForecastLightning {
         context.fill(
             Path(ellipseIn: CGRect(x: strike.x - radius, y: strike.y - radius, width: radius * 2, height: radius * 2)),
             with: .radialGradient(
-                Gradient(colors: [Self.electric.opacity(0.4 * strength), Self.electric.opacity(0)]),
+                Gradient(colors: [Self.electric.opacity(0.22 * strength), Self.electric.opacity(0)]),
                 center: strike,
                 startRadius: 0,
                 endRadius: radius
@@ -222,7 +222,7 @@ private extension ForecastLightning {
     func drawImpactStar(at time: TimeInterval, in context: inout GraphicsContext) {
         guard time > 0 else { return }
         let growth = min(time / 0.07, 1)
-        let size = growth * max(0, 1 - max(0, time - 0.27) / 0.25)
+        let size = growth * max(0, 1 - max(0, time - 0.2) / 0.22)
         guard size > 0 else { return }
 
         for (scale, color) in [(1.18, Self.outline), (1, Self.electric), (0.62, .white)] {
@@ -231,7 +231,7 @@ private extension ForecastLightning {
             let spikes = 13
             star.addLines((0..<spikes * 2).map { index in
                 let angle = Double(index) / Double(spikes * 2) * 2 * .pi + .random(in: -0.08...0.08, using: &random)
-                let length = index.isMultiple(of: 2) ? Double.random(in: 36...66, using: &random) : 21
+                let length = index.isMultiple(of: 2) ? Double.random(in: 27...48, using: &random) : 16
                 // Flatter below the edge that the lightning hits.
                 let height = sin(angle) * (sin(angle) > 0 ? 0.4 : 1)
                 return CGPoint(x: strike.x + cos(angle) * length * scale * size, y: strike.y + height * length * scale * size)
@@ -246,12 +246,12 @@ private extension ForecastLightning {
         var outlines = Path()
         var cores = Path()
 
-        for _ in 0..<25 {
+        for _ in 0..<15 {
             let angle = Double.random(in: .pi * 1.1...(.pi * 1.9), using: &random)
-            let speed = Double.random(in: 280...1050, using: &random)
-            let start = Double.random(in: 0...0.28, using: &random)
+            let speed = Double.random(in: 250...900, using: &random)
+            let start = Double.random(in: 0...0.2, using: &random)
             let life = Double.random(in: 0.38...0.72, using: &random)
-            let length = Double.random(in: 7...16, using: &random)
+            let length = Double.random(in: 6...13, using: &random)
             let age = time - start
             guard age > 0, age < life else { continue }
 

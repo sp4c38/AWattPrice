@@ -5,32 +5,47 @@
 
 import SwiftUI
 
-/// Reports where the forecast button is, so that the lightning can start there.
-struct ForecastButtonCenterKey: PreferenceKey {
-    static let defaultValue: Anchor<CGPoint>? = nil
+/// Reports where the forecast button and the graph are, so that the lightning can go from one to the other.
+struct ForecastLightningAnchorsKey: PreferenceKey {
+    struct Anchors {
+        var button: Anchor<CGPoint>?
+        var graph: Anchor<CGRect>?
+    }
 
-    static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) {
-        value = value ?? nextValue()
+    static let defaultValue = Anchors()
+
+    static func reduce(value: inout Anchors, nextValue: () -> Anchors) {
+        let next = nextValue()
+        value.button = value.button ?? next.button
+        value.graph = value.graph ?? next.graph
     }
 }
 
-/// Short anime-style lightning shooting out of the forecast button while the graph moves to the predicted prices.
+/// Short anime-style lightning from the forecast button to the bottom of the graph, where the predicted prices come up.
 struct ForecastLightning: View {
-    static let duration: TimeInterval = 0.85
+    static let duration: TimeInterval = 0.95
+    /// When the lightning reaches the bottom of the graph.
+    static let strikeTime: TimeInterval = 0.12
 
     let origin: CGPoint
+    /// The lightning strikes at the bottom edge.
+    let ground: CGRect
     let startDate: Date
+
+    private var strike: CGPoint {
+        CGPoint(x: ground.minX + ground.width * 0.45, y: ground.maxY - PricesLayout.graphBottomPadding)
+    }
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            Canvas { context, size in
+            Canvas { context, _ in
                 let time = timeline.date.timeIntervalSince(startDate)
                 guard time >= 0, time < Self.duration else { return }
 
                 context.opacity = 0.85
-                drawBolts(at: time, in: &context, size: size)
-                drawImpactStar(at: time, in: &context)
-                drawSparks(at: time, in: &context)
+                drawBolt(at: time, in: &context)
+                drawImpactStar(at: time - Self.strikeTime, in: &context)
+                drawSparks(at: time - Self.strikeTime, in: &context)
             }
         }
         .allowsHitTesting(false)
@@ -38,24 +53,18 @@ struct ForecastLightning: View {
     }
 }
 
-// MARK: - Bolts
+// MARK: - Bolt
 
-/// Shoots out of the button to a point on the screen.
-private struct LightningBolt {
-    /// Relative to the size of the screen.
-    let end: UnitPoint
-    let start: TimeInterval
-    let growth: TimeInterval
-
-    static let hold: TimeInterval = 0.18
-    static let fade: TimeInterval = 0.16
-    static let width: CGFloat = 8
-    static let zigzag: CGFloat = 18
+/// Leaves the main bolt on its way down and ends in the air.
+private struct LightningBranch {
+    /// Where on the main bolt it starts.
+    let position: Double
+    /// Relative to the size of the graph.
+    let direction: CGVector
 
     static let all = [
-        LightningBolt(end: UnitPoint(x: 0.8, y: 0.3), start: 0.02, growth: 0.12),
-        LightningBolt(end: UnitPoint(x: 0.34, y: 0.4), start: 0.05, growth: 0.14),
-        LightningBolt(end: UnitPoint(x: 0.08, y: 0.7), start: 0.08, growth: 0.12),
+        LightningBranch(position: 0.3, direction: CGVector(dx: -0.34, dy: 0.13)),
+        LightningBranch(position: 0.6, direction: CGVector(dx: 0.3, dy: 0.15)),
     ]
 }
 
@@ -85,28 +94,34 @@ private extension ForecastLightning {
         Int(time / 0.06)
     }
 
-    func drawBolts(at time: TimeInterval, in context: inout GraphicsContext, size: CGSize) {
+    func drawBolt(at time: TimeInterval, in context: inout GraphicsContext) {
+        let hold = 0.16
+        let fading = max(0, time - Self.strikeTime - hold) / 0.18
+        guard fading < 1 else { return }
+
+        let progress = min(time / Self.strikeTime, 1)
+        // Gets thinner instead of more transparent, which keeps the edges sharp.
+        let width = 10 * (1 - fading)
+        var random = DrawingRandom(0, drawing(at: time))
+        let main = zigzag(from: origin, to: strike, amount: 22, using: &random)
+        // Still wide where it strikes.
+        var bolts = [(spine: main, width: width, taper: 0.25, progress: progress)]
+
+        for branch in LightningBranch.all where progress > branch.position {
+            let start = main[Int(Double(main.count - 1) * branch.position)]
+            let end = CGPoint(x: start.x + branch.direction.dx * ground.width, y: start.y + branch.direction.dy * ground.height)
+            let spine = zigzag(from: start, to: end, amount: 12, using: &random)
+            bolts.append((spine, width * 0.55, 0.6, min((progress - branch.position) / (1 - branch.position), 1)))
+        }
+
         var outlines = Path()
         var colors = Path()
         var cores = Path()
-
-        for (index, bolt) in LightningBolt.all.enumerated() {
-            let age = time - bolt.start
-            guard age > 0, age < bolt.growth + LightningBolt.hold + LightningBolt.fade else { continue }
-
-            let progress = min(age / bolt.growth, 1)
-            let fading = max(0, age - bolt.growth - LightningBolt.hold) / LightningBolt.fade
-            // Gets thinner instead of more transparent, which keeps the edges sharp.
-            let width = LightningBolt.width * (1 - fading)
-            var random = DrawingRandom(index, drawing(at: time))
-            let end = CGPoint(x: bolt.end.x * size.width, y: bolt.end.y * size.height)
-            let spine = zigzag(from: origin, to: end, amount: LightningBolt.zigzag, using: &random)
-
-            outlines.addPath(shape(along: spine, width: width + 3 * (1 - fading), progress: progress))
-            colors.addPath(shape(along: spine, width: width, progress: progress))
-            cores.addPath(shape(along: spine, width: width * 0.45, progress: progress))
+        for bolt in bolts {
+            outlines.addPath(shape(along: bolt.spine, width: bolt.width + 3 * (1 - fading), taper: bolt.taper, progress: bolt.progress))
+            colors.addPath(shape(along: bolt.spine, width: bolt.width, taper: bolt.taper, progress: bolt.progress))
+            cores.addPath(shape(along: bolt.spine, width: bolt.width * 0.45, taper: bolt.taper, progress: bolt.progress))
         }
-        guard outlines.isEmpty == false else { return }
 
         context.drawLayer { layer in
             layer.addFilter(.blur(radius: 10))
@@ -135,7 +150,9 @@ private extension ForecastLightning {
     }
 
     /// A closed shape following the points that ends in a tip.
-    func shape(along spine: [CGPoint], width: CGFloat, progress: Double) -> Path {
+    ///
+    /// The lower the taper, the longer the shape stays wide.
+    func shape(along spine: [CGPoint], width: CGFloat, taper: Double, progress: Double) -> Path {
         var points = [spine[0]]
         var distances: [CGFloat] = [0]
         let lengths = zip(spine, spine.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }
@@ -159,7 +176,7 @@ private extension ForecastLightning {
             let before = points[max(index - 1, 0)]
             let after = points[min(index + 1, points.count - 1)]
             let length = max(hypot(after.x - before.x, after.y - before.y), 1)
-            let half = width / 2 * pow(1 - distances[index] / visibleLength, 0.6)
+            let half = width / 2 * pow(1 - distances[index] / visibleLength, taper)
             let normal = CGVector(dx: -(after.y - before.y) / length * half, dy: (after.x - before.x) / length * half)
             left.append(CGPoint(x: points[index].x + normal.dx, y: points[index].y + normal.dy))
             right.append(CGPoint(x: points[index].x - normal.dx, y: points[index].y - normal.dy))
@@ -176,6 +193,7 @@ private extension ForecastLightning {
 
 private extension ForecastLightning {
     func drawImpactStar(at time: TimeInterval, in context: inout GraphicsContext) {
+        guard time > 0 else { return }
         let growth = min(time / 0.07, 1)
         let size = growth * max(0, 1 - max(0, time - 0.14) / 0.22)
         guard size > 0 else { return }
@@ -187,7 +205,9 @@ private extension ForecastLightning {
             star.addLines((0..<spikes * 2).map { index in
                 let angle = Double(index) / Double(spikes * 2) * 2 * .pi + .random(in: -0.08...0.08, using: &random)
                 let length = index.isMultiple(of: 2) ? Double.random(in: 30...54, using: &random) : 18
-                return CGPoint(x: origin.x + cos(angle) * length * scale * size, y: origin.y + sin(angle) * length * scale * size)
+                // Flatter below the edge that the lightning hits.
+                let height = sin(angle) * (sin(angle) > 0 ? 0.4 : 1)
+                return CGPoint(x: strike.x + cos(angle) * length * scale * size, y: strike.y + height * length * scale * size)
             })
             star.closeSubpath()
             context.fill(star, with: .color(color))
@@ -199,8 +219,8 @@ private extension ForecastLightning {
         var outlines = Path()
         var cores = Path()
 
-        for _ in 0..<14 {
-            let angle = Double.random(in: .pi * 0.98...(.pi * 1.62), using: &random)
+        for _ in 0..<16 {
+            let angle = Double.random(in: .pi * 1.1...(.pi * 1.9), using: &random)
             let speed = Double.random(in: 250...900, using: &random)
             let start = Double.random(in: 0...0.15, using: &random)
             let life = Double.random(in: 0.35...0.65, using: &random)
@@ -209,7 +229,8 @@ private extension ForecastLightning {
             guard age > 0, age < life else { continue }
 
             let travelled = speed * (1 - exp(-3.2 * age)) / 3.2
-            let position = CGPoint(x: origin.x + cos(angle) * travelled, y: origin.y + sin(angle) * travelled + 420 * age * age)
+            let position = CGPoint(x: strike.x + cos(angle) * travelled, y: strike.y + sin(angle) * travelled + 420 * age * age)
+            guard position.y < strike.y else { continue }
             let direction = atan2(sin(angle) * speed * exp(-3.2 * age) + 840 * age, cos(angle) * speed * exp(-3.2 * age))
             let remaining = 1 - age / life
             outlines.addPath(spark(at: position, direction: direction, length: length * remaining + 4, width: 5 * remaining + 1.5))

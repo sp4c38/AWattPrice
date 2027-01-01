@@ -312,10 +312,10 @@ struct PricesView: View {
             .animation(.easeInOut, value: hasVisiblePriceData)
             .animation(.easeInOut, value: hasForecast)
             .appScreenBackground()
-            .overlayPreferenceValue(ForecastButtonCenterKey.self) { buttonCenter in
+            .overlayPreferenceValue(ForecastLightningAnchorsKey.self) { anchors in
                 GeometryReader { geometry in
-                    if let buttonCenter, let lightningDate {
-                        ForecastLightning(origin: geometry[buttonCenter], startDate: lightningDate)
+                    if let button = anchors.button, let graph = anchors.graph, let lightningDate {
+                        ForecastLightning(origin: geometry[button], ground: geometry[graph], startDate: lightningDate)
                     }
                 }
                 .ignoresSafeArea()
@@ -374,6 +374,17 @@ struct PricesView: View {
             ))
     }
 
+    private var forecastAnimation: Animation {
+        if reduceMotion {
+            return .easeInOut(duration: 0.3)
+        }
+        guard dataMode == .forecast else {
+            return .easeInOut(duration: 1)
+        }
+        // The lightning pushes the forecast up from where it strikes.
+        return .timingCurve(0.45, 0.15, 0.3, 1, duration: 1).delay(ForecastLightning.strikeTime)
+    }
+
     private var graphWithForecast: some View {
         PriceGraphForecastTransition(
             publishedPrices: publishedPrices,
@@ -383,7 +394,8 @@ struct PricesView: View {
         ) {
             graph
         }
-        .animation(.easeInOut(duration: reduceMotion ? 0.3 : 1), value: dataMode == .forecast)
+        .animation(forecastAnimation, value: dataMode == .forecast)
+        .anchorPreference(key: ForecastLightningAnchorsKey.self, value: .bounds) { .init(graph: $0) }
     }
 
     private var statusRow: some View {
@@ -466,7 +478,7 @@ struct PricesView: View {
             }
         }
         .fixedSize()
-        .anchorPreference(key: ForecastButtonCenterKey.self, value: .center) { $0 }
+        .anchorPreference(key: ForecastLightningAnchorsKey.self, value: .center) { .init(button: $0) }
         .transition(.opacity)
     }
 

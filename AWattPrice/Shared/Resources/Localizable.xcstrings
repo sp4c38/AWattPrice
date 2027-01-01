@@ -1637,6 +1637,23 @@
         }
       }
     },
+    "Electricity prices and electricity mix" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strompreise und Strommix"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electricity prices and electricity mix"
+          }
+        }
+      }
+    },
     "End" : {
       "comment" : "Localized time range input field label",
       "extractionState" : "stale",
@@ -2007,6 +2024,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Generation"
+          }
+        }
+      }
+    },
+    "Generation and demand for the AI forecast (CC BY 4.0)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erzeugung und Verbrauch für die KI-Vorhersage (CC BY 4.0)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generation and demand for the AI forecast (CC BY 4.0)"
           }
         }
       }
@@ -4450,6 +4484,23 @@
         }
       }
     },
+    "Provides the forecasts of ECMWF (CC BY 4.0)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellt die Vorhersagen des ECMWF bereit (CC BY 4.0)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provides the forecasts of ECMWF (CC BY 4.0)"
+          }
+        }
+      }
+    },
     "Purchases could not be restored. Please try again." : {
       "comment" : "String.localized()",
       "extractionState" : "stale",
@@ -5107,6 +5158,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Some generation data has not been reported yet."
+          }
+        }
+      }
+    },
+    "Sources" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources"
           }
         }
       }
@@ -5833,6 +5901,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für dieses Marktgebiet und den ausgewählten Zeitraum liegen noch nicht genügend Preisdaten vor. Schau später noch einmal vorbei."
+          }
+        }
+      }
+    },
+    "Weather forecasts for the AI forecast (CC BY 4.0)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wettervorhersagen für die KI-Vorhersage (CC BY 4.0)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weather forecasts for the AI forecast (CC BY 4.0)"
           }
         }
       }

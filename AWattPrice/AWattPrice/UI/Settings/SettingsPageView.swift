@@ -171,6 +171,13 @@ private struct SettingsLegalLinksView: View {
                     "https://www.awattprice.com/privacy_policy/?lang=en"
                 ))
             }
+
+            Text("·")
+                .foregroundStyle(.tertiary)
+
+            NavigationLink("Sources".localized()) {
+                DataSourcesView()
+            }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -328,6 +335,88 @@ struct SettingsPageView: View {
                 actionTitle: "Unlock Pro".localized(),
                 action: onPresentProPaywall
             )
+        }
+    }
+}
+
+/// Names where the data comes from. The CC BY 4.0 licence requires this for the data of the forecast.
+private struct DataSourcesView: View {
+    private struct Source: Identifiable {
+        let name: String
+        let content: String
+        let url: String
+
+        var id: String { name }
+    }
+
+    private let sources = [
+        Source(
+            name: "ENTSO-E Transparency Platform",
+            content: "Electricity prices and electricity mix".localized(),
+            url: "https://transparency.entsoe.eu"
+        ),
+        Source(
+            name: "Bundesnetzagentur | SMARD.de",
+            content: "Generation and demand for the AI forecast (CC BY 4.0)".localized(),
+            url: "https://www.smard.de"
+        ),
+        Source(
+            name: "ECMWF",
+            content: "Weather forecasts for the AI forecast (CC BY 4.0)".localized(),
+            url: "https://www.ecmwf.int"
+        ),
+        Source(
+            name: "Weather data by Open-Meteo.com",
+            content: "Provides the forecasts of ECMWF (CC BY 4.0)".localized(),
+            url: "https://open-meteo.com"
+        ),
+    ]
+
+    var body: some View {
+        ScrollView {
+            SettingsCard {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(sources) { source in
+                        if source.id != sources.first?.id {
+                            Divider()
+                        }
+                        row(for: source)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+        }
+        .appScreenBackground()
+        .navigationTitle("Sources".localized())
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func row(for source: Source) -> some View {
+        if let url = URL(string: source.url) {
+            Link(destination: url) {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(source.name)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+
+                        Text(source.content)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "arrow.up.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 }

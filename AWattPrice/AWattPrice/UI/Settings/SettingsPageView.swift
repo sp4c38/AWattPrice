@@ -19,6 +19,7 @@ private extension Double {
 
 private enum SettingsPageStyle {
     static let priceIconTint = Color.blue
+    static let notificationsIconTint = Color.red
     static let widgetsIconTint = Color.indigo
     static let proIconTint = Color.green
     static let helpIconTint = Color.teal
@@ -224,6 +225,17 @@ struct SettingsPageView: View {
                             ) {
                                 PriceAddOnsView(onPresentProPaywall: onPresentProPaywall)
                             }
+
+                            Divider()
+
+                            SettingsDestinationRow(
+                                title: "Notifications".localized(),
+                                subtitle: nil,
+                                systemImage: "bell.badge.fill",
+                                tint: SettingsPageStyle.notificationsIconTint
+                            ) {
+                                notifications
+                            }
                         }
                     }
 
@@ -300,6 +312,22 @@ struct SettingsPageView: View {
             .appScreenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.large)
+        }
+    }
+
+    @ViewBuilder
+    private var notifications: some View {
+        if proSupporterStore.hasPro {
+            NotificationSettingView()
+        } else {
+            ProLockedFeatureView(
+                title: "Notifications",
+                subtitle: "Set price alerts for tomorrow’s cheap and expensive hours, plus a daily summary when new prices arrive.",
+                systemImage: "bell.badge",
+                tint: .teal,
+                actionTitle: "Unlock Pro".localized(),
+                action: onPresentProPaywall
+            )
         }
     }
 }

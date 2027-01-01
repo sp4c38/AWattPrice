@@ -38,7 +38,6 @@ enum AppDeepLinkDestination: String {
 
 private enum ProPaywallTrigger: String, Identifiable {
     case insights
-    case notifications
     case settings
 
     var id: String { rawValue }
@@ -133,7 +132,7 @@ struct ContentView: View {
     @EnvironmentObject var energyDataService: EnergyDataService
     @EnvironmentObject var proSupporterStore: ProSupporterStore
 
-    @State var selectedTab = 2
+    @State var selectedTab = 1
     @State private var activeProPaywallTrigger: ProPaywallTrigger?
     @AppStorage("pendingDeepLinkDestination") private var pendingDeepLinkDestination = ""
 
@@ -149,34 +148,16 @@ struct ContentView: View {
                         .tag(0)
                         .tabItem { Label("Settings", systemImage: "gearshape.fill") }
 
-                    NavigationStack {
-                        proSupporterView {
-                            NotificationSettingView()
-                        } paywall: {
-                            ProLockedFeatureView(
-                                title: "Notifications",
-                                subtitle: "Set price alerts for tomorrow’s cheap and expensive hours, plus a daily summary when new prices arrive.",
-                                systemImage: "bell.badge",
-                                tint: .teal,
-                                actionTitle: "Unlock Pro".localized()
-                            ) {
-                                activeProPaywallTrigger = .notifications
-                            }
-                        }
-                    }
-                    .tag(1)
-                    .tabItem { Label("Notifications", systemImage: "bell.badge") }
-
                     PricesView {
                         activeProPaywallTrigger = .settings
                     }
-                        .tag(2)
+                        .tag(1)
                         .tabItem { Label("Prices", systemImage: "bolt") }
 
                     NavigationStack {
-                        proSupporterView {
+                        if proSupporterStore.hasPro {
                             InsightsView()
-                        } paywall: {
+                        } else {
                             ProLockedFeatureView(
                                 title: "Insights",
                                 subtitle: "Compare today’s price range, cheapest and most expensive usage windows, plus the current renewable energy mix.",
@@ -188,7 +169,7 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .tag(3)
+                    .tag(2)
                     .tabItem { Label("Insights", systemImage: "chart.bar.xaxis") }
                 }
                 .tint(.primary)
@@ -285,31 +266,19 @@ struct ContentView: View {
 
         switch destination {
         case .prices:
-            selectedTab = 2
+            selectedTab = 1
         case .insights:
-            selectedTab = 3
+            selectedTab = 2
         case .cheapestTime:
             pendingDeepLinkDestination = destination.rawValue
-            selectedTab = 3
+            selectedTab = 2
         case .pro:
             activeProPaywallTrigger = .settings
         }
     }
-
-    @ViewBuilder
-    private func proSupporterView<Content: View, Paywall: View>(
-        @ViewBuilder content: () -> Content,
-        @ViewBuilder paywall: () -> Paywall
-    ) -> some View {
-        if proSupporterStore.hasPro {
-            content()
-        } else {
-            paywall()
-        }
-    }
 }
 
-private struct ProLockedFeatureView: View {
+struct ProLockedFeatureView: View {
     let title: String
     let subtitle: String
     let systemImage: String

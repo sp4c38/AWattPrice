@@ -143,7 +143,6 @@ struct PricesView: View {
     @State private var isDownloadingHistory = false
     @State private var showsHistoryDatePicker = false
     @State private var datePickerHistoryDate = PriceHistoryDateOptions.defaultDate
-    @State private var showsDisplayIntervalInfo = false
     @State private var temporarilyShowsPricesWithoutFees = false
     /// When the lightning of the forecast button started, as long as it is visible.
     @State private var lightningDate: Date?
@@ -300,10 +299,6 @@ struct PricesView: View {
 
                     if hasVisiblePriceData {
                         graphWithForecast
-
-                        if hasForecast, dataMode != .history {
-                            forecastButton
-                        }
                     } else if dataMode == .history {
                         historyUnavailableView
                     } else {
@@ -404,24 +399,15 @@ struct PricesView: View {
 
             if hasFifteenMinutePriceIntervals {
                 // The forecast only has hourly prices. This keeps the space so that nothing jumps.
-                HStack {
-                    intervalPicker
+                intervalPicker
+                    .opacity(dataMode == .forecast ? 0 : 1)
+                    .disabled(dataMode == .forecast)
+                    .accessibilityHidden(dataMode == .forecast)
+                    .animation(.easeInOut(duration: 0.3), value: dataMode == .forecast)
+            }
 
-                    Button {
-                        showsDisplayIntervalInfo = true
-                    } label: {
-                        Image(systemName: "info.circle")
-                            .imageScale(.medium)
-                            .frame(width: 30, height: 30)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Price graph interval info")
-                }
-                .opacity(dataMode == .forecast ? 0 : 1)
-                .disabled(dataMode == .forecast)
-                .accessibilityHidden(dataMode == .forecast)
-                .animation(.easeInOut(duration: 0.3), value: dataMode == .forecast)
+            if hasForecast, dataMode != .history {
+                forecastButton
             }
         }
         .padding(.leading, PricesLayout.statusLeadingPadding)
@@ -430,16 +416,6 @@ struct PricesView: View {
         .padding(.bottom, PricesLayout.statusBottomPadding)
         .contentShape(Rectangle())
         .gesture(DayDragGesture(onDrag: changeDay))
-        .alert("", isPresented: $showsDisplayIntervalInfo) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            // With enlarged hourly prices, tapping an hour doesn't show the 15-minute prices.
-            Text(
-                enlargeHourlyPricesOnInteraction
-                    ? "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly."
-                    : "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly."
-            )
-        }
     }
 
     private var currentControls: some View {
@@ -471,20 +447,15 @@ struct PricesView: View {
     }
 
     private var forecastButton: some View {
-        HStack {
-            Spacer()
-
-            ForecastButton(isOn: dataMode == .forecast) {
-                if dataMode == .forecast {
-                    resetToCurrentPrices()
-                } else {
-                    showForecast()
-                }
+        ForecastButton(isOn: dataMode == .forecast) {
+            if dataMode == .forecast {
+                resetToCurrentPrices()
+            } else {
+                showForecast()
             }
-            .anchorPreference(key: ForecastButtonCenterKey.self, value: .center) { $0 }
         }
-        .padding(.trailing, PricesLayout.graphTrailingPadding)
-        .padding(.bottom, PricesLayout.graphBottomPadding)
+        .fixedSize()
+        .anchorPreference(key: ForecastButtonCenterKey.self, value: .center) { $0 }
         .transition(.opacity)
     }
 

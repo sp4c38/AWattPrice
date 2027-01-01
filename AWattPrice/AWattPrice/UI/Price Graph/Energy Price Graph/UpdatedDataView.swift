@@ -8,6 +8,8 @@
 import SwiftUI
 
 /// Shows whether the prices are up to date, or that they couldn't be refreshed.
+///
+/// It is the label of the menu with the other price data.
 struct UpdatedDataView: View {
     @EnvironmentObject var energyDataService: EnergyDataService
 
@@ -43,12 +45,12 @@ struct UpdatedDataView: View {
     private var statusText: String {
         switch displayedDownloadState {
         case .failed:
-            return "Update failed · Tap for more".localized()
+            return "Update failed".localized()
         case .downloading where isRetrying:
             return "Refreshing".localized()
         case .downloading, .idle, .finished:
             // The app refreshes the prices regularly, so the ones from before are still up to date during a download.
-            return "Prices up to date · Tap for more".localized()
+            return "Prices up to date".localized()
         }
     }
 
@@ -67,10 +69,19 @@ struct UpdatedDataView: View {
         HStack(spacing: 7) {
             StatusIndicator(downloadState: displayedDownloadState)
 
-            Text(statusText)
-                .foregroundStyle(statusColor)
-                .lineLimit(1)
-                .transition(.opacity)
+            HStack(spacing: 6) {
+                Text(statusText)
+                    .lineLimit(1)
+                    .transition(.opacity)
+
+                // Shows that a tap opens a menu.
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .offset(y: 0.5)
+                    .frame(width: 20, height: 20)
+                    .background(Color.secondary.opacity(0.16), in: Circle())
+            }
+            .foregroundStyle(statusColor)
         }
         .font(.fCaption)
         .contentShape(Rectangle())

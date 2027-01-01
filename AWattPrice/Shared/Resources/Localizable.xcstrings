@@ -394,42 +394,6 @@
         }
       }
     },
-    "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly." : {
-      "comment" : "SwiftUI literal",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "60m (empfohlen): Bessere Lesbarkeit durch stündliche Durchschnittswerte.\n\n15m: Alle Preispunkte direkt anzeigen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly."
-          }
-        }
-      }
-    },
-    "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly." : {
-      "comment" : "SwiftUI literal",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "60m (empfohlen): Bessere Lesbarkeit durch stündliche Durchschnittswerte. Tippe auf eine Stunde, um die 15-Minuten-Preise zu sehen.\n\n15m: Alle Preispunkte direkt anzeigen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly."
-          }
-        }
-      }
-    },
     "A note from the developer" : {
       "comment" : "String.localized()",
       "extractionState" : "stale",
@@ -4041,24 +4005,6 @@
         }
       }
     },
-    "Price graph interval info" : {
-      "comment" : "Accessibility label",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Info zum Intervall des Preisdiagramms"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Price graph interval info"
-          }
-        }
-      }
-    },
     "Price history" : {
       "comment" : "Localized custom view text",
       "extractionState" : "stale",
@@ -4252,20 +4198,19 @@
         }
       }
     },
-    "Prices up to date · Tap for more" : {
-      "comment" : "String.localized()",
-      "extractionState" : "stale",
+    "Prices up to date" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daten aktuell · Tippe für mehr"
+            "value" : "Aktuell"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to date · Tap for more"
+            "value" : "Up to date"
           }
         }
       }
@@ -5750,20 +5695,19 @@
         }
       }
     },
-    "Update failed · Tap for more" : {
-      "comment" : "String.localized()",
+    "Update failed" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ladefehler · Tippe für mehr"
+            "value" : "Ladefehler"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Update failed · Tap for more"
+            "value" : "Update failed"
           }
         }
       }

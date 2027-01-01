@@ -110,14 +110,15 @@ struct EnergyPriceGraphMetrics {
         return (min(zeroX, valueX), max(abs(valueX - zeroX), 2))
     }
 
-    /// The line between the last hour of a day and the first one of the next day, in the free space between the bars and the prices.
+    /// The line between the last hour of a day and the first one of the next day, in the free space next to the bars.
     func dayLine(between lastPrice: Double, and firstPrice: Double, width: CGFloat) -> (x: CGFloat, width: CGFloat)? {
         let barsMaxX = [lastPrice, firstPrice].map { price in
             let bar = barFrame(for: price, width: width)
             return bar.x + bar.width
         }.max() ?? 0
         let minX = barsMaxX + 12
-        let maxX = width - 62
+        // Ends like the prices, so that it doesn't stick out behind them.
+        let maxX = width - EnergyPriceGraphLayout.overlayTrailingPadding
 
         return maxX - minX >= 16 ? (minX, maxX - minX) : nil
     }

@@ -14,6 +14,7 @@ enum ForecastPalette {
 /// Pushes the bars of the bar graph together to make space for the forecast, and back.
 ///
 /// The first picture of the forecast chart looks like the bar graph, so that one can take the place of the other unnoticed.
+/// If the bar graph shows 15-minute prices, they are joined to hours on the way.
 struct PriceGraphForecastTransition<Graph: View>: View, Animatable {
     private let prices: ForecastChartPrices
     private let graphShowsHours: Bool
@@ -44,14 +45,13 @@ struct PriceGraphForecastTransition<Graph: View>: View, Animatable {
         if reduceMotion {
             return 1 - progress
         }
-        // The chart has no 15-minute bars.
-        return graphShowsHours ? (progress > 0 ? 0 : 1) : max(1 - progress * 6, 0)
+        return progress > 0 ? 0 : 1
     }
 
     var body: some View {
         ZStack {
             if progress > 0 {
-                ForecastChart(prices: prices, progress: reduceMotion ? 1 : progress)
+                ForecastChart(prices: prices, startsWithHours: graphShowsHours, progress: reduceMotion ? 1 : progress)
                     .padding(.leading, PricesLayout.graphLeadingPadding)
                     .padding(.trailing, PricesLayout.graphTrailingPadding)
                     .padding(.bottom, PricesLayout.graphBottomPadding)
@@ -73,14 +73,18 @@ struct ForecastChartPrices {
     struct Hour: Identifiable {
         let index: Int
         let price: Double
+        /// The prices the one of the hour is the average of.
+        let intervalPrices: [Double]
         let isForecast: Bool
         let hourOfDay: Int
+        let startsOnFullHour: Bool
         let day: Date
         let isDayStart: Bool
         let timeText: String
         let intervalText: String
         let dayText: String
         let priceText: String
+        let firstIntervalPriceText: String
 
         var id: Int { index }
     }
@@ -112,24 +116,29 @@ struct ForecastChartPrices {
         let dayFormat = Date.FormatStyle.dateTime.weekday(.abbreviated).day().inMarketTimeZone
         var hours: [Hour] = []
 
-        for (index, price) in prices.enumerated() {
+        for (index, (price, intervalPrices)) in prices.enumerated() {
             let isForecast = index >= publishedHours.count
             let hourOfDay = calendar.component(.hour, from: price.startTime)
             let day = calendar.startOfDay(for: price.startTime)
+            let startsOnFullHour = calendar.component(.minute, from: price.startTime) == 0
+            // Decimals would suggest that the forecast is more exact than it is.
+            let priceFormat = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(isForecast ? 0 : 2))
             let intervalText = "\(price.startTime.formatted(timeFormat))-\(price.endTime.formatted(timeFormat))"
 
             hours.append(Hour(
                 index: index,
                 price: price.marketprice,
+                intervalPrices: intervalPrices,
                 isForecast: isForecast,
                 hourOfDay: hourOfDay,
+                startsOnFullHour: startsOnFullHour,
                 day: day,
                 isDayStart: hours.last.map { $0.day != day } ?? false,
-                timeText: calendar.component(.minute, from: price.startTime) == 0 ? String(format: "%02d", hourOfDay) : intervalText,
+                timeText: startsOnFullHour ? String(format: "%02d", hourOfDay) : intervalText,
                 intervalText: intervalText,
                 dayText: price.startTime.formatted(dayFormat),
-                // Decimals would suggest that the forecast is more exact than it is.
-                priceText: price.marketprice.formatted(.number.precision(.fractionLength(isForecast ? 0 : 2)))
+                priceText: price.marketprice.formatted(priceFormat),
+                firstIntervalPriceText: (intervalPrices.first ?? price.marketprice).formatted(priceFormat)
             ))
         }
 
@@ -141,16 +150,17 @@ struct ForecastChartPrices {
         extremes = Extremes(hours: hours)
     }
 
-    private static func hourlyPrices(_ prices: [EnergyPricePoint]) -> [EnergyPricePoint] {
+    private static func hourlyPrices(_ prices: [EnergyPricePoint]) -> [(hour: EnergyPricePoint, intervalPrices: [Double])] {
         Dictionary(grouping: prices) { ($0.startTime.timeIntervalSince1970 / 3600).rounded(.down) }
             .values
             .compactMap { points in
-                guard var price = points.min(by: { $0.startTime < $1.startTime }) else { return nil }
+                let points = points.sorted { $0.startTime < $1.startTime }
+                guard var price = points.first else { return nil }
                 price.endTime = points.map(\.endTime).max() ?? price.endTime
                 price.marketprice = points.map(\.marketprice).reduce(0, +) / Double(points.count)
-                return price
+                return (price, points.map(\.marketprice))
             }
-            .sorted { $0.startTime < $1.startTime }
+            .sorted { $0.hour.startTime < $1.hour.startTime }
     }
 }
 
@@ -167,6 +177,8 @@ private struct ForecastChart: View {
     private static let selectedBarHeight: CGFloat = 24
 
     let prices: ForecastChartPrices
+    /// Whether the bar graph shows hours instead of 15-minute prices.
+    let startsWithHours: Bool
     /// 0: Like the bar graph. 1: The bars are pushed together from below, and all of the forecast is visible.
     let progress: CGFloat
 
@@ -174,8 +186,40 @@ private struct ForecastChart: View {
 
     /// For the labels that only have enough space in the bar graph.
     private var hourlyLabelOpacity: CGFloat {
-        let value = min(progress / 0.35, 1)
+        Self.fadingOut(progress / 0.35)
+    }
+
+    /// 0: One bar for each published hour. 1: One bar for each 15-minute price.
+    private var split: CGFloat {
+        startsWithHours ? 0 : Self.fadingOut(progress / 0.5)
+    }
+
+    private static func fadingOut(_ value: CGFloat) -> CGFloat {
+        let value = min(value, 1)
         return 1 - value * value * (3 - 2 * value)
+    }
+
+    /// Where the hours are. While they are split, an hour that has already begun is less high than the others.
+    private struct Rows {
+        private let edges: [CGFloat]
+
+        init(hours: [Hour], split: CGFloat, forecastProgress: CGFloat, plotHeight: CGFloat) {
+            let intervalCount = CGFloat(hours.map(\.intervalPrices.count).max() ?? 1)
+            let weights = hours.map { hour in
+                hour.isForecast ? 1 : 1 - split * (1 - CGFloat(hour.intervalPrices.count) / intervalCount)
+            }
+            let visibleWeight = zip(hours, weights).reduce(0) { $0 + $1.1 * ($1.0.isForecast ? forecastProgress : 1) }
+            let unit = plotHeight / max(visibleWeight, 1)
+            edges = weights.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1 * unit) }
+        }
+
+        func minY(of hour: Hour) -> CGFloat {
+            edges[hour.index]
+        }
+
+        func height(of hour: Hour) -> CGFloat {
+            edges[hour.index + 1] - edges[hour.index]
+        }
     }
 
     var body: some View {
@@ -186,7 +230,9 @@ private struct ForecastChart: View {
                 0
             )
             let forecastCount = prices.hours.count - prices.publishedCount
+            // Without split hours, as prices can only be selected then.
             let rowHeight = plotHeight / max(CGFloat(prices.publishedCount) + CGFloat(forecastCount) * progress, 1)
+            let rows = Rows(hours: prices.hours, split: split, forecastProgress: progress, plotHeight: plotHeight)
             let finalRowHeight = plotHeight / CGFloat(max(prices.hours.count, 1))
             let metrics = prices.publishedMetrics.interpolated(to: prices.metrics, progress: progress)
 
@@ -194,10 +240,10 @@ private struct ForecastChart: View {
                 EnergyPriceGraphAxis(metrics: metrics, plotWidth: width)
 
                 ZStack(alignment: .topLeading) {
-                    bars(metrics: metrics, width: width, rowHeight: rowHeight)
+                    bars(metrics: metrics, width: width, rows: rows)
 
                     labels(
-                        rowHeight: rowHeight,
+                        rows: rows,
                         plotHeight: plotHeight,
                         // How many hours need to be between two labels so that they don't touch each other.
                         minimumDistance: max(Int((Self.labelHeight / max(finalRowHeight, 1)).rounded(.up)), 1)
@@ -228,7 +274,16 @@ private struct ForecastChart: View {
 
     // MARK: Bars
 
-    private func bars(metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) -> some View {
+    private struct Bar {
+        let price: Double
+        let isForecast: Bool
+        let minY: CGFloat
+        let height: CGFloat
+        let topRadius: CGFloat
+        let bottomRadius: CGFloat
+    }
+
+    private func bars(metrics: EnergyPriceGraphMetrics, width: CGFloat, rows: Rows) -> some View {
         Canvas { context, _ in
             let zeroX = metrics.xPosition(for: 0, width: width)
             let maximumX = metrics.xPosition(for: metrics.upperBound, width: width)
@@ -237,31 +292,73 @@ private struct ForecastChart: View {
                 .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: zeroX, y: 0), endPoint: CGPoint(x: maximumX, y: 0))
             }
 
-            let published = prices.hours.prefix(prices.publishedCount)
-            let forecast = prices.hours.dropFirst(prices.publishedCount)
+            let bars = prices.hours.flatMap { bars(for: $0, rows: rows) }
+            let published = bars.filter { $0.isForecast == false }
+            let forecast = bars.filter(\.isForecast)
 
-            for (hours, shading) in [
+            for (bars, shading) in [
                 (published.filter { $0.price >= 0 }, gradient(EnergyPriceGraphPalette.positiveColors)),
                 (published.filter { $0.price < 0 }, .color(EnergyPriceGraphPalette.negativeFill)),
                 (forecast.filter { $0.price >= 0 }, gradient(ForecastPalette.colors)),
                 (forecast.filter { $0.price < 0 }, .color(ForecastPalette.accent)),
             ] {
-                context.fill(barPath(for: hours, metrics: metrics, width: width, rowHeight: rowHeight), with: shading)
+                context.fill(path(for: bars, metrics: metrics, width: width), with: shading)
             }
         }
         .accessibilityHidden(true)
     }
 
-    private func barPath(for hours: [Hour], metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) -> Path {
-        let height = max((rowHeight - 1) * 0.95, 3)
-        let cornerRadius = min(height * 0.35, 4)
+    /// The bar of an hour, or the ones it is split into.
+    private func bars(for hour: Hour, rows: Rows) -> [Bar] {
+        let rowHeight = rows.height(of: hour)
+        let height = Self.barHeight(forRowHeight: rowHeight)
+        let minY = rows.minY(of: hour) + (rowHeight - height) / 2
+        let radius = Self.cornerRadius(forBarHeight: height)
 
-        return Path { path in
-            for hour in hours {
-                let bar = metrics.barFrame(for: hour.price, width: width)
+        guard hour.isForecast == false, split > 0, hour.intervalPrices.count > 1 else {
+            return [Bar(price: hour.price, isForecast: hour.isForecast, minY: minY, height: height, topRadius: radius, bottomRadius: radius)]
+        }
+
+        let count = CGFloat(hour.intervalPrices.count)
+        let intervalRowHeight = rowHeight / count
+        let intervalHeight = Self.barHeight(forRowHeight: intervalRowHeight)
+        let intervalRadius = Self.cornerRadius(forBarHeight: intervalHeight)
+
+        return hour.intervalPrices.enumerated().map { index, price in
+            let joinedMinY = minY + height / count * CGFloat(index)
+            let separateMinY = rows.minY(of: hour) + intervalRowHeight * (CGFloat(index) + 0.5) - intervalHeight / 2
+
+            return Bar(
+                price: hour.price + (price - hour.price) * split,
+                isForecast: false,
+                minY: joinedMinY + (separateMinY - joinedMinY) * split,
+                height: height / count + (intervalHeight - height / count) * split,
+                topRadius: (index == 0 ? radius * (1 - split) : 0) + intervalRadius * split,
+                bottomRadius: (index == hour.intervalPrices.count - 1 ? radius * (1 - split) : 0) + intervalRadius * split
+            )
+        }
+    }
+
+    private static func barHeight(forRowHeight rowHeight: CGFloat) -> CGFloat {
+        max((rowHeight - 1) * 0.95, 3)
+    }
+
+    private static func cornerRadius(forBarHeight height: CGFloat) -> CGFloat {
+        min(height * 0.35, 4)
+    }
+
+    private func path(for bars: [Bar], metrics: EnergyPriceGraphMetrics, width: CGFloat) -> Path {
+        Path { path in
+            for bar in bars {
+                let frame = metrics.barFrame(for: bar.price, width: width)
                 path.addRoundedRect(
-                    in: CGRect(x: bar.x, y: (CGFloat(hour.index) + 0.5) * rowHeight - height / 2, width: bar.width, height: height),
-                    cornerSize: CGSize(width: cornerRadius, height: cornerRadius),
+                    in: CGRect(x: frame.x, y: bar.minY, width: frame.width, height: bar.height),
+                    cornerRadii: RectangleCornerRadii(
+                        topLeading: bar.topRadius,
+                        bottomLeading: bar.bottomRadius,
+                        bottomTrailing: bar.bottomRadius,
+                        topTrailing: bar.topRadius
+                    ),
                     style: .continuous
                 )
             }
@@ -295,12 +392,14 @@ private struct ForecastChart: View {
         return labels
     }
 
-    private func labels(rowHeight: CGFloat, plotHeight: CGFloat, minimumDistance: Int) -> some View {
+    private func labels(rows: Rows, plotHeight: CGFloat, minimumDistance: Int) -> some View {
         let visibleLabels = visibleLabels(minimumDistance: minimumDistance)
 
         return ForEach(prices.hours) { hour in
+            // The labels of split hours are on the first 15 minutes.
+            let position = 0.5 + (0.5 / CGFloat(hour.intervalPrices.count) - 0.5) * (hour.isForecast ? 0 : split)
             // The first hour is less high than its labels.
-            let y = max((CGFloat(hour.index) + 0.5) * rowHeight, Self.labelHeight / 2)
+            let y = max(rows.minY(of: hour) + rows.height(of: hour) * position, Self.labelHeight / 2 * (1 - split))
             let (showsTime, showsPrice) = visibleLabels[hour.index] ?? (false, false)
             let isCovered = selectedIndex.map { abs($0 - hour.index) <= minimumDistance } ?? false
 
@@ -324,7 +423,8 @@ private struct ForecastChart: View {
                         .accessibilityHidden(showsPrice == false)
                 }
                 .modifier(LabelRowModifier(height: Self.labelHeight, centerY: y))
-                .opacity(isCovered ? 0 : 1)
+                // The 15-minute prices only have labels at full hours.
+                .opacity(isCovered ? 0 : (hour.startsOnFullHour ? 1 : 1 - split))
             }
         }
     }
@@ -400,7 +500,13 @@ private struct ForecastChart: View {
             extremeIcon("arrow.up.circle.fill", color: EnergyPriceGraphPalette.selectedPositiveFill, for: hour, extreme: \.highest)
                 .accessibilityLabel("Highest price")
 
-            Text(hour.priceText)
+            if hour.isForecast || split == 0 {
+                Text(hour.priceText)
+            } else {
+                // Changes the text while it can't be seen.
+                Text(split > 0.5 ? hour.firstIntervalPriceText : hour.priceText)
+                    .opacity(abs(2 * split - 1))
+            }
         }
         .modifier(BadgeModifier(isSelected: isSelected, background: EnergyPriceGraphPalette.valueLabelBackground))
     }
@@ -413,7 +519,7 @@ private struct ForecastChart: View {
         for hour: Hour,
         extreme: KeyPath<ForecastChartPrices.Extremes, Int?>
     ) -> some View {
-        let visibility = (prices.publishedExtremes[keyPath: extreme] == hour.index ? 1 - progress : 0)
+        let visibility = (prices.publishedExtremes[keyPath: extreme] == hour.index ? (1 - progress) * (1 - split) : 0)
             + (prices.extremes[keyPath: extreme] == hour.index ? progress : 0)
 
         if visibility > 0 {

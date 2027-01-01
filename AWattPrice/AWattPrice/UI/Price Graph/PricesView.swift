@@ -452,7 +452,7 @@ struct PricesView: View {
     }
 
     private var forecastExplanation: some View {
-        let text = Text("Official prices come daily around 1 pm.\nBlue shows our AI’s estimates, usually close.".localized())
+        let text = Text("Official prices come daily around 2 pm.\nBlue shows our AI’s estimates, usually close.".localized())
 
         return ViewThatFits(in: .horizontal) {
             ForEach([12, 11, 10.5, 10], id: \.self) { size in

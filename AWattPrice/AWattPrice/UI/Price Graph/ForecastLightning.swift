@@ -40,24 +40,22 @@ struct ForecastLightning: View {
 
 // MARK: - Bolts
 
+/// Shoots out of the button to a point on the screen.
 private struct LightningBolt {
-    /// The points the bolt runs through after the button, relative to the size of the screen.
-    let corners: [UnitPoint]
+    /// Relative to the size of the screen.
+    let end: UnitPoint
     let start: TimeInterval
     let growth: TimeInterval
-    let hold: TimeInterval
-    let width: CGFloat
-    let zigzag: CGFloat
 
+    static let hold: TimeInterval = 0.18
     static let fade: TimeInterval = 0.16
+    static let width: CGFloat = 8
+    static let zigzag: CGFloat = 18
 
     static let all = [
-        LightningBolt(corners: [UnitPoint(x: 0.72, y: 0.3)], start: 0.02, growth: 0.12, hold: 0.18, width: 9, zigzag: 20),
-        // Jumps from one side of the screen to the other.
-        LightningBolt(
-            corners: [UnitPoint(x: 0.08, y: 0.68), UnitPoint(x: 0.92, y: 0.44)],
-            start: 0.08, growth: 0.26, hold: 0.16, width: 9, zigzag: 18
-        ),
+        LightningBolt(end: UnitPoint(x: 0.8, y: 0.3), start: 0.02, growth: 0.12),
+        LightningBolt(end: UnitPoint(x: 0.34, y: 0.4), start: 0.05, growth: 0.14),
+        LightningBolt(end: UnitPoint(x: 0.08, y: 0.7), start: 0.08, growth: 0.12),
     ]
 }
 
@@ -94,29 +92,19 @@ private extension ForecastLightning {
 
         for (index, bolt) in LightningBolt.all.enumerated() {
             let age = time - bolt.start
-            guard age > 0, age < bolt.growth + bolt.hold + LightningBolt.fade else { continue }
+            guard age > 0, age < bolt.growth + LightningBolt.hold + LightningBolt.fade else { continue }
 
             let progress = min(age / bolt.growth, 1)
-            let fading = max(0, age - bolt.growth - bolt.hold) / LightningBolt.fade
+            let fading = max(0, age - bolt.growth - LightningBolt.hold) / LightningBolt.fade
             // Gets thinner instead of more transparent, which keeps the edges sharp.
-            let width = bolt.width * (1 - fading)
+            let width = LightningBolt.width * (1 - fading)
             var random = DrawingRandom(index, drawing(at: time))
+            let end = CGPoint(x: bolt.end.x * size.width, y: bolt.end.y * size.height)
+            let spine = zigzag(from: origin, to: end, amount: LightningBolt.zigzag, using: &random)
 
-            let corners = [origin] + bolt.corners.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) }
-            let spine = zigzag(through: corners, amount: bolt.zigzag, using: &random)
-            var ribbons = [(spine: spine, width: width, progress: progress)]
-
-            if progress == 1 {
-                for _ in 0..<bolt.corners.count {
-                    ribbons.append((branch(of: spine, using: &random), width * 0.5, 1))
-                }
-            }
-
-            for ribbon in ribbons {
-                outlines.addPath(shape(along: ribbon.spine, width: ribbon.width + 3 * (1 - fading), progress: ribbon.progress))
-                colors.addPath(shape(along: ribbon.spine, width: ribbon.width, progress: ribbon.progress))
-                cores.addPath(shape(along: ribbon.spine, width: ribbon.width * 0.45, progress: ribbon.progress))
-            }
+            outlines.addPath(shape(along: spine, width: width + 3 * (1 - fading), progress: progress))
+            colors.addPath(shape(along: spine, width: width, progress: progress))
+            cores.addPath(shape(along: spine, width: width * 0.45, progress: progress))
         }
         guard outlines.isEmpty == false else { return }
 
@@ -129,36 +117,21 @@ private extension ForecastLightning {
         context.fill(cores, with: .color(.white))
     }
 
-    func zigzag(through corners: [CGPoint], amount: CGFloat, using random: inout DrawingRandom) -> [CGPoint] {
-        var points = [corners[0]]
-        for (start, end) in zip(corners, corners.dropFirst()) {
-            let length = hypot(end.x - start.x, end.y - start.y)
-            guard length > 0 else { continue }
-            let normal = CGVector(dx: -(end.y - start.y) / length, dy: (end.x - start.x) / length)
-            let count = max(4, Int(length / 48))
+    func zigzag(from start: CGPoint, to end: CGPoint, amount: CGFloat, using random: inout DrawingRandom) -> [CGPoint] {
+        let length = max(hypot(end.x - start.x, end.y - start.y), 1)
+        let normal = CGVector(dx: -(end.y - start.y) / length, dy: (end.x - start.x) / length)
+        let count = max(4, Int(length / 48))
 
-            for index in 1..<count {
-                let position = (CGFloat(index) + .random(in: -0.3...0.3, using: &random)) / CGFloat(count)
-                let side: CGFloat = index.isMultiple(of: 2) ? 1 : -1
-                let offset = side * amount * .random(in: 0.35...1, using: &random)
-                points.append(CGPoint(
-                    x: start.x + (end.x - start.x) * position + normal.dx * offset,
-                    y: start.y + (end.y - start.y) * position + normal.dy * offset
-                ))
-            }
-            points.append(end)
+        let corners = (1..<count).map { index in
+            let position = (CGFloat(index) + .random(in: -0.3...0.3, using: &random)) / CGFloat(count)
+            let side: CGFloat = index.isMultiple(of: 2) ? 1 : -1
+            let offset = side * amount * .random(in: 0.35...1, using: &random)
+            return CGPoint(
+                x: start.x + (end.x - start.x) * position + normal.dx * offset,
+                y: start.y + (end.y - start.y) * position + normal.dy * offset
+            )
         }
-        return points
-    }
-
-    func branch(of spine: [CGPoint], using random: inout DrawingRandom) -> [CGPoint] {
-        let index = Int.random(in: 1..<max(2, spine.count - 1), using: &random)
-        let start = spine[index]
-        let previous = spine[index - 1]
-        let direction = atan2(start.y - previous.y, start.x - previous.x) + .random(in: -0.9...0.9, using: &random)
-        let length = CGFloat.random(in: 50...130, using: &random)
-        let end = CGPoint(x: start.x + cos(direction) * length, y: start.y + sin(direction) * length)
-        return zigzag(through: [start, end], amount: 12, using: &random)
+        return [start] + corners + [end]
     }
 
     /// A closed shape following the points that ends in a tip.

@@ -394,6 +394,42 @@
         }
       }
     },
+    "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly." : {
+      "comment" : "SwiftUI literal",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60m (empfohlen): Bessere Lesbarkeit durch stündliche Durchschnittswerte.\n\n15m: Alle Preispunkte direkt anzeigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly."
+          }
+        }
+      }
+    },
+    "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly." : {
+      "comment" : "SwiftUI literal",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60m (empfohlen): Bessere Lesbarkeit durch stündliche Durchschnittswerte. Tippe auf eine Stunde, um die 15-Minuten-Preise zu sehen.\n\n15m: Alle Preispunkte direkt anzeigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly."
+          }
+        }
+      }
+    },
     "A note from the developer" : {
       "comment" : "String.localized()",
       "extractionState" : "stale",
@@ -408,6 +444,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A note from the developer"
+          }
+        }
+      }
+    },
+    "About 15m and 60m" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info zu 15m und 60m"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About 15m and 60m"
           }
         }
       }

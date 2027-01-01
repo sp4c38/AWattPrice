@@ -143,6 +143,7 @@ struct PricesView: View {
     @State private var isDownloadingHistory = false
     @State private var showsHistoryDatePicker = false
     @State private var datePickerHistoryDate = PriceHistoryDateOptions.defaultDate
+    @State private var showsDisplayIntervalInfo = false
     @State private var temporarilyShowsPricesWithoutFees = false
     /// When the lightning of the forecast button started, as long as it is visible.
     @State private var lightningDate: Date?
@@ -416,6 +417,16 @@ struct PricesView: View {
         .padding(.bottom, PricesLayout.statusBottomPadding)
         .contentShape(Rectangle())
         .gesture(DayDragGesture(onDrag: changeDay))
+        .alert("", isPresented: $showsDisplayIntervalInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            // With enlarged hourly prices, tapping an hour doesn't show the 15-minute prices.
+            Text(
+                enlargeHourlyPricesOnInteraction
+                    ? "60m (recommended): Better readability showing the hourly averages.\n\n15m: See all price points directly."
+                    : "60m (recommended): Better readability showing the hourly averages. Tap an hour for 15-min prices.\n\n15m: See all price points directly."
+            )
+        }
     }
 
     private var currentControls: some View {
@@ -533,6 +544,16 @@ struct PricesView: View {
 
                 Toggle(isOn: $temporarilyShowsPricesWithoutFees) {
                     Label("Temporarily show without fees".localized(), systemImage: "tag.slash")
+                }
+            }
+
+            if hasFifteenMinutePriceIntervals {
+                Divider()
+
+                Button {
+                    showsDisplayIntervalInfo = true
+                } label: {
+                    Label("About 15m and 60m".localized(), systemImage: "info.circle")
                 }
             }
         } label: {

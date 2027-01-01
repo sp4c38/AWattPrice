@@ -243,6 +243,16 @@ struct SettingsPageView: View {
                             ) {
                                 notifications
                             }
+
+                            Divider()
+
+                            SettingsActionRow(
+                                title: "Widgets".localized(),
+                                subtitle: "Quick price updates on your Home Screen".localized(),
+                                systemImage: "square.grid.2x2.fill",
+                                tint: SettingsPageStyle.widgetsIconTint,
+                                action: proSupporterStore.hasPro ? nil : onPresentProPaywall
+                            )
                         }
                     }
 
@@ -251,16 +261,6 @@ struct SettingsPageView: View {
 
                     SettingsCard {
                         VStack(spacing: 16) {
-                            SettingsActionRow(
-                                title: "Widgets".localized(),
-                                subtitle: "Add our widgets to your Home Screen for quick price updates.".localized(),
-                                systemImage: "square.grid.2x2.fill",
-                                tint: SettingsPageStyle.widgetsIconTint,
-                                action: proSupporterStore.hasPro ? nil : onPresentProPaywall
-                            )
-
-                            Divider()
-
                             SettingsActionRow(
                                 title: "AWattPrice Pro Supporter".localized(),
                                 subtitle: proSupporterStore.hasPro

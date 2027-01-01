@@ -466,24 +466,6 @@
         }
       }
     },
-    "Add our widgets to your Home Screen for quick price updates." : {
-      "comment" : "String.localized()",
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Füge unsere Widgets zu deinem Home-Bildschirm hinzu für schnelle Preisupdates."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add our widgets to your Home Screen for quick price updates."
-          }
-        }
-      }
-    },
     "Add-ons are applied to prices everywhere throughout AWattPrice." : {
       "comment" : "String.localized()",
       "extractionState" : "stale",
@@ -4515,6 +4497,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purchases could not be restored. Please try again."
+          }
+        }
+      }
+    },
+    "Quick price updates on your Home Screen" : {
+      "comment" : "String.localized()",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnelle Preisupdates auf deinem Home-Bildschirm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick price updates on your Home Screen"
           }
         }
       }

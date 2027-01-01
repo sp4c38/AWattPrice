@@ -271,13 +271,13 @@ private struct ForecastChart: View {
     }
 
     private func drawDayLines(in context: GraphicsContext, metrics: EnergyPriceGraphMetrics, width: CGFloat, rowHeight: CGFloat) {
-        for hour in prices.hours where hour.isDayStart {
-            let bar = metrics.barFrame(for: hour.price, width: width)
-            let minX = bar.x + bar.width + 3
-            guard minX < width else { continue }
+        let height = EnergyPriceGraphLayout.dayLineHeight
+
+        for (lastHour, firstHour) in zip(prices.hours, prices.hours.dropFirst()) where firstHour.isDayStart {
+            guard let line = metrics.dayLine(between: lastHour.price, and: firstHour.price, width: width) else { continue }
             context.fill(
-                Path(CGRect(x: minX, y: CGFloat(hour.index) * rowHeight - 0.65, width: width - minX, height: 1.3)),
-                with: .color(.secondary.opacity(0.45))
+                Path(CGRect(x: line.x, y: CGFloat(firstHour.index) * rowHeight - height / 2, width: line.width, height: height)),
+                with: .color(EnergyPriceGraphPalette.dayLine)
             )
         }
     }

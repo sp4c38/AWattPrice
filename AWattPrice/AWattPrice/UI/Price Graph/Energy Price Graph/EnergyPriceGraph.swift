@@ -109,6 +109,18 @@ struct EnergyPriceGraphMetrics {
         let valueX = xPosition(for: price, width: width)
         return (min(zeroX, valueX), max(abs(valueX - zeroX), 2))
     }
+
+    /// The line between the last hour of a day and the first one of the next day, in the free space between the bars and the prices.
+    func dayLine(between lastPrice: Double, and firstPrice: Double, width: CGFloat) -> (x: CGFloat, width: CGFloat)? {
+        let barsMaxX = [lastPrice, firstPrice].map { price in
+            let bar = barFrame(for: price, width: width)
+            return bar.x + bar.width
+        }.max() ?? 0
+        let minX = barsMaxX + 12
+        let maxX = width - 62
+
+        return maxX - minX >= 16 ? (minX, maxX - minX) : nil
+    }
 }
 
 private struct EnergyPriceHourGroup: Identifiable {
@@ -186,6 +198,7 @@ struct EnergyPriceGraphLayout {
     static let axisFontSize: CGFloat = 11
     static let axisUnitFontSize: CGFloat = 10
     static let dayBadgeFontSize: CGFloat = 11
+    static let dayLineHeight: CGFloat = 1
 
     let plotHeight: CGFloat
     let rowHeights: [CGFloat]
@@ -313,6 +326,7 @@ enum EnergyPriceGraphPalette {
     static let selectedPositiveFill = Color(red: 0.88, green: 0.36, blue: 0.26)
     static let negativeFill = Color(red: 0.20, green: 0.70, blue: 0.38)
     static let selectedNegativeFill = Color(red: 0.02, green: 0.80, blue: 0.24)
+    static let dayLine = Color.secondary.opacity(0.25)
 
     // The bars shine through these. Real materials are too slow to move this many labels smoothly.
     static let timeLabelBackground = labelBackground(
@@ -382,6 +396,7 @@ private struct EnergyPriceBarRow: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let row: EnergyPriceGraphDisplayRow
+    let previousPrice: Double?
     let metrics: EnergyPriceGraphMetrics
     let rowHeight: CGFloat
     let plotWidth: CGFloat
@@ -438,9 +453,7 @@ private struct EnergyPriceBarRow: View {
                 }
             }
 
-            if row.showsDayChange {
-                dayChangeSeparator(around: barFrame)
-            }
+            dayLine
 
             HStack(spacing: 8) {
                 if row.showsTimeLabel || row.showsDayChange {
@@ -487,25 +500,14 @@ private struct EnergyPriceBarRow: View {
         .frame(width: plotWidth, height: rowHeight, alignment: .leading)
     }
 
-    private func dayChangeSeparator(around barFrame: (x: CGFloat, width: CGFloat)) -> some View {
-        let gap: CGFloat = 3
-        let leadingWidth = max(barFrame.x - gap, 0)
-        let trailingStart = min(barFrame.x + barFrame.width + gap, plotWidth)
-        let trailingWidth = max(plotWidth - trailingStart, 0)
-
-        return ZStack(alignment: .leading) {
-            separatorSegment(width: leadingWidth, x: leadingWidth / 2)
-            separatorSegment(width: trailingWidth, x: trailingStart + trailingWidth / 2)
+    @ViewBuilder
+    private var dayLine: some View {
+        if row.showsDayChange, let line = metrics.dayLine(between: previousPrice ?? row.price, and: row.price, width: plotWidth) {
+            Rectangle()
+                .fill(EnergyPriceGraphPalette.dayLine)
+                .frame(width: line.width, height: EnergyPriceGraphLayout.dayLineHeight)
+                .position(x: line.x + line.width / 2, y: 0)
         }
-        .frame(width: plotWidth, height: 1.1, alignment: .leading)
-        .position(x: plotWidth / 2, y: 0)
-    }
-
-    private func separatorSegment(width: CGFloat, x: CGFloat) -> some View {
-        Rectangle()
-            .fill(.secondary.opacity(0.45))
-            .frame(width: width, height: 1.3)
-            .position(x: x, y: 0.65)
     }
 
     @ViewBuilder
@@ -1143,6 +1145,7 @@ struct EnergyPriceGraph: View {
 
                                     EnergyPriceBarRow(
                                         row: row,
+                                        previousPrice: index > 0 ? rows[index - 1].price : nil,
                                         metrics: metrics,
                                         rowHeight: layout.rowHeight(at: index),
                                         plotWidth: plotWidth

@@ -170,7 +170,7 @@ struct PricesView: View {
         let energyData: EnergyData?
 
         switch dataMode {
-        case .current:
+        case .current, .forecast:
             energyData = energyDataService.energyData
         case .history:
             if historyData == nil, isDownloadingHistory {
@@ -178,16 +178,17 @@ struct PricesView: View {
             } else {
                 energyData = historyData
             }
-        case .forecast:
-            return forecastPrices
         }
 
-        guard let energyData else { return [] }
-        guard temporarilyShowsPricesWithoutFees else {
-            return energyData.currentPrices
-        }
+        return energyData.map(displayedPrices) ?? []
+    }
 
-        return pricesWithoutFees(from: energyData)
+    private func displayedPrices(of energyData: EnergyData) -> [EnergyPricePoint] {
+        temporarilyShowsPricesWithoutFees ? pricesWithoutFees(from: energyData) : energyData.currentPrices
+    }
+
+    private var publishedPrices: [EnergyPricePoint] {
+        energyDataService.energyData.map(displayedPrices) ?? []
     }
 
     private func pricesWithoutFees(from energyData: EnergyData) -> [EnergyPricePoint] {
@@ -294,7 +295,7 @@ struct PricesView: View {
                     statusRow
 
                     if hasVisiblePriceData {
-                        graph
+                        graphWithForecast
 
                         if hasForecast, dataMode != .history {
                             forecastButton
@@ -361,10 +362,8 @@ struct PricesView: View {
             prices: visiblePrices,
             displayInterval: effectiveDisplayInterval,
             allowsHourlyExpansion: hasFifteenMinutePriceIntervals,
-            enlargesHourlyPricesOnInteraction: enlargeHourlyPricesOnInteraction,
-            showsForecast: dataMode == .forecast
+            enlargesHourlyPricesOnInteraction: enlargeHourlyPricesOnInteraction
         )
-            .modifier(LightningShakeModifier(trigger: lightningDate))
             .padding(.leading, PricesLayout.graphLeadingPadding)
             .padding(.trailing, PricesLayout.graphTrailingPadding)
             .padding(.bottom, PricesLayout.graphBottomPadding)
@@ -375,33 +374,50 @@ struct PricesView: View {
             ))
     }
 
+    private var graphWithForecast: some View {
+        PriceGraphForecastTransition(
+            publishedPrices: publishedPrices,
+            forecastPrices: forecastPrices,
+            showsForecast: dataMode == .forecast,
+            graphShowsHours: effectiveDisplayInterval == .sixtyMinutes
+        ) {
+            graph
+        }
+        .animation(.easeInOut(duration: reduceMotion ? 0.3 : 1), value: dataMode == .forecast)
+    }
+
     private var statusRow: some View {
         HStack {
             switch dataMode {
-            case .current:
+            case .current, .forecast:
                 currentControls
                     .padding(.leading, 2)
             case .history:
                 historyControls
-            case .forecast:
-                forecastControls
             }
             
             Spacer(minLength: 8)
 
             if hasFifteenMinutePriceIntervals {
-                intervalPicker
+                // The forecast only has hourly prices. This keeps the space so that nothing jumps.
+                HStack {
+                    intervalPicker
 
-                Button {
-                    showsDisplayIntervalInfo = true
-                } label: {
-                    Image(systemName: "info.circle")
-                        .imageScale(.medium)
-                        .frame(width: 30, height: 30)
+                    Button {
+                        showsDisplayIntervalInfo = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .imageScale(.medium)
+                            .frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Price graph interval info")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Price graph interval info")
+                .opacity(dataMode == .forecast ? 0 : 1)
+                .disabled(dataMode == .forecast)
+                .accessibilityHidden(dataMode == .forecast)
+                .animation(.easeInOut(duration: 0.3), value: dataMode == .forecast)
             }
         }
         .padding(.leading, PricesLayout.statusLeadingPadding)
@@ -448,31 +464,6 @@ struct PricesView: View {
         .font(.fCaption)
         .fixedSize(horizontal: true, vertical: false)
         .animation(.snappy(duration: 0.25), value: selectedHistoryDateTitle)
-    }
-
-    private var forecastControls: some View {
-        Button(action: resetToCurrentPrices) {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.left")
-                    .fontWeight(.semibold)
-                    .frame(width: 28, height: 34)
-                    .padding(.vertical, -2)
-
-                Text(forecastDateTitle)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.blue)
-        .font(.fCaption)
-    }
-
-    private var forecastDateTitle: String {
-        guard let firstPrice = forecastPrices.first else { return "Forecast".localized() }
-        let date = PriceHistoryDateOptions.title(for: firstPrice.startTime, marketArea: pricingConfiguration.marketArea)
-        return "\("Forecast".localized()) · \(date)"
     }
 
     private var forecastButton: some View {
@@ -642,14 +633,14 @@ struct PricesView: View {
     @ViewBuilder
     private var dataSelectionLabel: some View {
         switch dataMode {
-        case .current:
+        case .current, .forecast:
             UpdatedDataView(
                 fillsAvailableWidth: false,
                 refreshEnabled: false,
                 statusOverride: "Prices up to date · Tap for more".localized()
             )
             .layoutPriority(-1)
-        case .history, .forecast:
+        case .history:
             EmptyView()
         }
     }
@@ -880,19 +871,6 @@ struct PricesView: View {
     }
 
     private func changeDay(by dayOffset: Int) {
-        // The forecast is the day after the upcoming prices.
-        if dataMode == .current, dayOffset > 0, hasForecast {
-            showForecast()
-            UISelectionFeedbackGenerator().selectionChanged()
-            return
-        }
-        if dataMode == .forecast {
-            guard dayOffset < 0 else { return }
-            resetToCurrentPrices()
-            UISelectionFeedbackGenerator().selectionChanged()
-            return
-        }
-
         // Pulling down is a common gesture to refresh, so that it must not open the paywall.
         guard proSupporterStore.hasPro else { return }
 
@@ -944,13 +922,13 @@ private struct ForecastButton: View {
                 Text("Forecast".localized())
             }
             .font(.fCaption.weight(.semibold))
-            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(EnergyPriceGraphPalette.forecastGradient))
+            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(ForecastPalette.gradient))
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .glassEffect(isOn ? .regular.tint(EnergyPriceGraphPalette.forecastAccent).interactive() : .regular.interactive(), in: .capsule)
+        .glassEffect(isOn ? .regular.tint(ForecastPalette.accent).interactive() : .regular.interactive(), in: .capsule)
         .animation(.smooth(duration: 0.35), value: isOn)
         .sensoryFeedback(trigger: isOn) { _, isOn in
             isOn ? .impact(weight: .heavy, intensity: 1) : .impact(weight: .light)
@@ -1019,13 +997,6 @@ private enum PriceHistoryDateOptions {
             calendar.isDate(date, inSameDayAs: yesterday)
         {
             return "Yesterday".localized()
-        }
-
-        if
-            let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date())),
-            calendar.isDate(date, inSameDayAs: tomorrow)
-        {
-            return "Tomorrow".localized()
         }
 
         let formatter = DateFormatter()

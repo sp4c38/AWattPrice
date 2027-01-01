@@ -26,7 +26,7 @@ enum PriceGraphDisplayInterval: String, CaseIterable, Identifiable {
     }
 }
 
-private struct EnergyPriceGraphMetrics {
+struct EnergyPriceGraphMetrics {
     let lowerBound: Double
     let upperBound: Double
     let minPrice: Double
@@ -50,6 +50,25 @@ private struct EnergyPriceGraphMetrics {
             lowerBound = tightLowerBound
             upperBound = tightUpperBound
         }
+    }
+
+    private init(lowerBound: Double, upperBound: Double, minPrice: Double, maxPrice: Double) {
+        self.lowerBound = lowerBound
+        self.upperBound = upperBound
+        self.minPrice = minPrice
+        self.maxPrice = maxPrice
+    }
+
+    func interpolated(to other: EnergyPriceGraphMetrics, progress: Double) -> EnergyPriceGraphMetrics {
+        func value(_ path: KeyPath<EnergyPriceGraphMetrics, Double>) -> Double {
+            self[keyPath: path] + (other[keyPath: path] - self[keyPath: path]) * progress
+        }
+        return EnergyPriceGraphMetrics(
+            lowerBound: value(\.lowerBound),
+            upperBound: value(\.upperBound),
+            minPrice: value(\.minPrice),
+            maxPrice: value(\.maxPrice)
+        )
     }
 
     var axisTicks: [Double] {
@@ -151,7 +170,7 @@ private struct EnergyPriceGraphDisplayRow: Identifiable {
     }
 }
 
-private struct EnergyPriceGraphLayout {
+struct EnergyPriceGraphLayout {
     static let axisHeight: CGFloat = 18
     static let overlayLeadingPadding: CGFloat = 6
     static let overlayTrailingPadding: CGFloat = 6
@@ -215,7 +234,7 @@ private struct EnergyPriceGraphLayout {
     }
 }
 
-private struct EnergyPriceGraphAxis: View {
+struct EnergyPriceGraphAxis: View {
     let metrics: EnergyPriceGraphMetrics
     let plotWidth: CGFloat
     private static let unitReservedWidth: CGFloat = 46
@@ -278,25 +297,14 @@ private struct EnergyPriceValueText: View {
 }
 
 enum EnergyPriceGraphPalette {
-    static let forecastAccent = Color(red: 0.16, green: 0.42, blue: 0.95)
-
-    static var forecastGradient: LinearGradient {
-        LinearGradient(
-            colors: [
-                Color(red: 0.36, green: 0.78, blue: 0.98),
-                Color(red: 0.24, green: 0.36, blue: 0.94),
-            ],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-    }
+    static let positiveColors = [
+        Color(red: 1.00, green: 0.76, blue: 0.24),
+        Color(red: 0.85, green: 0.34, blue: 0.24),
+    ]
 
     static var positiveGradient: LinearGradient {
         LinearGradient(
-            colors: [
-                Color(red: 1.00, green: 0.76, blue: 0.24),
-                Color(red: 0.85, green: 0.34, blue: 0.24),
-            ],
+            colors: positiveColors,
             startPoint: .leading,
             endPoint: .trailing
         )
@@ -325,14 +333,9 @@ private struct EnergyPriceValueBadge: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let row: EnergyPriceGraphDisplayRow
-    var showsForecast = false
 
     private var priceText: String {
-        // Decimals would suggest that the forecast is more exact than it is.
-        if showsForecast {
-            return "~" + row.price.formatted(.number.precision(.fractionLength(0)))
-        }
-        return row.price.priceString.flatMap { $0.isEmpty ? nil : $0 } ?? "0.00"
+        row.price.priceString.flatMap { $0.isEmpty ? nil : $0 } ?? "0.00"
     }
 
     private var valueBadgeShadowOpacity: Double {
@@ -382,7 +385,6 @@ private struct EnergyPriceBarRow: View {
     let metrics: EnergyPriceGraphMetrics
     let rowHeight: CGFloat
     let plotWidth: CGFloat
-    var showsForecast = false
 
     private let trackHeightFactor: CGFloat = 0.95
 
@@ -396,13 +398,6 @@ private struct EnergyPriceBarRow: View {
 
     private var liftsValueBadge: Bool {
         (row.isLowestPrice || row.isHighestPrice) && row.isFocused == false && row.showsTimeLabel == false
-    }
-
-    private var selectedFill: Color {
-        if showsForecast {
-            return EnergyPriceGraphPalette.forecastAccent
-        }
-        return row.price >= 0 ? EnergyPriceGraphPalette.selectedPositiveFill : EnergyPriceGraphPalette.selectedNegativeFill
     }
 
     private var selectedLabelShadowOpacity: Double {
@@ -429,7 +424,7 @@ private struct EnergyPriceBarRow: View {
                     barFill(
                         trackHeight: trackHeight,
                         barFrame: barFrame,
-                        fill: selectedFill
+                        fill: row.price >= 0 ? EnergyPriceGraphPalette.selectedPositiveFill : EnergyPriceGraphPalette.selectedNegativeFill
                     )
                 } else if row.price >= 0 {
                     positiveBar(
@@ -482,7 +477,7 @@ private struct EnergyPriceBarRow: View {
                 Spacer(minLength: 8)
 
                 if liftsValueBadge == false {
-                    EnergyPriceValueBadge(row: row, showsForecast: showsForecast)
+                    EnergyPriceValueBadge(row: row)
                 }
             }
             .padding(.leading, EnergyPriceGraphLayout.overlayLeadingPadding)
@@ -521,7 +516,7 @@ private struct EnergyPriceBarRow: View {
         zeroX: CGFloat
     ) -> some View {
         let cornerRadius = min(trackHeight * 0.35, 4)
-        let bar = (showsForecast ? EnergyPriceGraphPalette.forecastGradient : EnergyPriceGraphPalette.positiveGradient)
+        let bar = EnergyPriceGraphPalette.positiveGradient
             .frame(width: positiveGradientWidth, height: trackHeight)
             .offset(x: zeroX - barFrame.x)
             .frame(width: barFrame.width, height: trackHeight, alignment: .leading)
@@ -731,34 +726,6 @@ private struct TimelineRowTransitionModifier: ViewModifier {
     }
 }
 
-/// Lets the bars of the forecast light up one after the other when they appear.
-private struct ForecastRevealModifier: ViewModifier {
-    let isEnabled: Bool
-    let index: Int
-
-    @State private var isRevealed = false
-
-    private var delay: TimeInterval { 0.18 + Double(index) * 0.022 }
-
-    func body(content: Content) -> some View {
-        let isHidden = isEnabled && isRevealed == false
-
-        content
-            .mask(alignment: .leading) {
-                Rectangle()
-                    .scaleEffect(x: isHidden ? 0.02 : 1, anchor: .leading)
-            }
-            .brightness(isHidden ? 0.5 : 0)
-            .opacity(isHidden ? 0 : 1)
-            .onAppear {
-                guard isEnabled else { return }
-                withAnimation(.spring(response: 0.55, dampingFraction: 0.82).delay(delay)) {
-                    isRevealed = true
-                }
-            }
-    }
-}
-
 /// The graph drawn on the prices screen displaying the price for each upcoming hour.
 struct EnergyPriceGraph: View {
     /// The upper part of the axis, where touches don't select prices.
@@ -775,20 +742,17 @@ struct EnergyPriceGraph: View {
     let displayInterval: PriceGraphDisplayInterval
     let allowsHourlyExpansion: Bool
     let enlargesHourlyPricesOnInteraction: Bool
-    let showsForecast: Bool
 
     init(
         prices: [EnergyPricePoint]? = nil,
         displayInterval: PriceGraphDisplayInterval,
         allowsHourlyExpansion: Bool,
-        enlargesHourlyPricesOnInteraction: Bool,
-        showsForecast: Bool = false
+        enlargesHourlyPricesOnInteraction: Bool
     ) {
         self.prices = prices
         self.displayInterval = displayInterval
         self.allowsHourlyExpansion = allowsHourlyExpansion
         self.enlargesHourlyPricesOnInteraction = enlargesHourlyPricesOnInteraction
-        self.showsForecast = showsForecast
     }
 
     @State private var selectedGroupIndex: Int?
@@ -1181,10 +1145,8 @@ struct EnergyPriceGraph: View {
                                         row: row,
                                         metrics: metrics,
                                         rowHeight: layout.rowHeight(at: index),
-                                        plotWidth: plotWidth,
-                                        showsForecast: showsForecast
+                                        plotWidth: plotWidth
                                     )
-                                    .modifier(ForecastRevealModifier(isEnabled: showsForecast && reduceMotion == false, index: index))
                                     // Keeps a changing label on its row while the row moves.
                                     .geometryGroup()
                                     .transition(rowTransition(
@@ -1215,7 +1177,7 @@ struct EnergyPriceGraph: View {
                         HStack {
                             Spacer(minLength: 0)
 
-                            EnergyPriceValueBadge(row: row, showsForecast: showsForecast)
+                            EnergyPriceValueBadge(row: row)
                         }
                         .padding(.leading, EnergyPriceGraphLayout.overlayLeadingPadding)
                         .padding(.trailing, EnergyPriceGraphLayout.overlayTrailingPadding)

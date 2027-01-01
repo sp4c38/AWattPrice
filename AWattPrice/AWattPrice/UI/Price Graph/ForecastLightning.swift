@@ -14,14 +14,12 @@ struct ForecastButtonCenterKey: PreferenceKey {
     }
 }
 
-/// Anime-style lightning shooting out of the forecast button while the graph moves to the predicted prices.
+/// Short anime-style lightning shooting out of the forecast button while the graph moves to the predicted prices.
 struct ForecastLightning: View {
-    static let duration: TimeInterval = 1.3
+    static let duration: TimeInterval = 0.85
 
     let origin: CGPoint
     let startDate: Date
-
-    @Environment(\.accessibilityDimFlashingLights) private var dimsFlashingLights
 
     var body: some View {
         TimelineView(.animation) { timeline in
@@ -29,10 +27,7 @@ struct ForecastLightning: View {
                 let time = timeline.date.timeIntervalSince(startDate)
                 guard time >= 0, time < Self.duration else { return }
 
-                if dimsFlashingLights == false {
-                    drawFlash(at: time, in: &context, size: size)
-                }
-                drawFocusLines(at: time, in: &context, size: size)
+                context.opacity = 0.85
                 drawBolts(at: time, in: &context, size: size)
                 drawImpactStar(at: time, in: &context)
                 drawSparks(at: time, in: &context)
@@ -57,16 +52,12 @@ private struct LightningBolt {
     static let fade: TimeInterval = 0.16
 
     static let all = [
-        LightningBolt(corners: [UnitPoint(x: 0.04, y: 0.52)], start: 0.02, growth: 0.09, hold: 0.24, width: 17, zigzag: 30),
-        LightningBolt(corners: [UnitPoint(x: 0.62, y: 0.04)], start: 0.07, growth: 0.10, hold: 0.26, width: 20, zigzag: 34),
+        LightningBolt(corners: [UnitPoint(x: 0.72, y: 0.3)], start: 0.02, growth: 0.12, hold: 0.18, width: 9, zigzag: 20),
         // Jumps from one side of the screen to the other.
         LightningBolt(
-            corners: [UnitPoint(x: 0.02, y: 0.74), UnitPoint(x: 0.98, y: 0.5), UnitPoint(x: 0.03, y: 0.27), UnitPoint(x: 0.9, y: 0.06)],
-            start: 0.16, growth: 0.34, hold: 0.22, width: 22, zigzag: 24
+            corners: [UnitPoint(x: 0.08, y: 0.68), UnitPoint(x: 0.92, y: 0.44)],
+            start: 0.08, growth: 0.26, hold: 0.16, width: 9, zigzag: 18
         ),
-        LightningBolt(corners: [UnitPoint(x: 0.97, y: 0.18)], start: 0.26, growth: 0.09, hold: 0.2, width: 14, zigzag: 22),
-        LightningBolt(corners: [UnitPoint(x: 0.16, y: 0.1)], start: 0.38, growth: 0.11, hold: 0.24, width: 19, zigzag: 36),
-        LightningBolt(corners: [UnitPoint(x: 0.3, y: 0.84)], start: 0.5, growth: 0.07, hold: 0.16, width: 11, zigzag: 18),
     ]
 }
 
@@ -116,13 +107,13 @@ private extension ForecastLightning {
             var ribbons = [(spine: spine, width: width, progress: progress)]
 
             if progress == 1 {
-                for _ in 0..<(bolt.corners.count + 2) {
+                for _ in 0..<bolt.corners.count {
                     ribbons.append((branch(of: spine, using: &random), width * 0.5, 1))
                 }
             }
 
             for ribbon in ribbons {
-                outlines.addPath(shape(along: ribbon.spine, width: ribbon.width + 5 * (1 - fading), progress: ribbon.progress))
+                outlines.addPath(shape(along: ribbon.spine, width: ribbon.width + 3 * (1 - fading), progress: ribbon.progress))
                 colors.addPath(shape(along: ribbon.spine, width: ribbon.width, progress: ribbon.progress))
                 cores.addPath(shape(along: ribbon.spine, width: ribbon.width * 0.45, progress: ribbon.progress))
             }
@@ -130,8 +121,8 @@ private extension ForecastLightning {
         guard outlines.isEmpty == false else { return }
 
         context.drawLayer { layer in
-            layer.addFilter(.blur(radius: 16))
-            layer.fill(outlines, with: .color(Self.electric.opacity(0.9)))
+            layer.addFilter(.blur(radius: 10))
+            layer.fill(outlines, with: .color(Self.electric.opacity(0.6)))
         }
         context.fill(outlines, with: .color(Self.outline))
         context.fill(colors, with: .color(Self.electric))
@@ -211,46 +202,9 @@ private extension ForecastLightning {
 // MARK: - Impact
 
 private extension ForecastLightning {
-    /// One short flash. Several in a row could be dangerous for people with photosensitive epilepsy.
-    func drawFlash(at time: TimeInterval, in context: inout GraphicsContext, size: CGSize) {
-        let strength = max(0, 1 - time / 0.22)
-        guard strength > 0 else { return }
-        context.fill(
-            Path(CGRect(origin: .zero, size: size)),
-            with: .radialGradient(
-                Gradient(colors: [.white.opacity(0.9 * strength), Self.electric.opacity(0.35 * strength), Self.electric.opacity(0.1 * strength)]),
-                center: origin,
-                startRadius: 0,
-                endRadius: size.height * 0.75
-            )
-        )
-    }
-
-    /// The lines pointing at the action that are typical for manga.
-    func drawFocusLines(at time: TimeInterval, in context: inout GraphicsContext, size: CGSize) {
-        let strength = max(0, 1 - time / 0.42)
-        guard strength > 0 else { return }
-        var random = DrawingRandom(77, drawing(at: time))
-        let outerRadius = hypot(size.width, size.height)
-        var lines = Path()
-
-        for _ in 0..<34 {
-            let angle = Double.random(in: .pi * 0.95...(.pi * 1.6), using: &random)
-            let halfWidth = Double.random(in: 0.004...0.014, using: &random)
-            let innerRadius = CGFloat.random(in: 190...430, using: &random)
-            lines.addLines([
-                CGPoint(x: origin.x + cos(angle) * innerRadius, y: origin.y + sin(angle) * innerRadius),
-                CGPoint(x: origin.x + cos(angle - halfWidth) * outerRadius, y: origin.y + sin(angle - halfWidth) * outerRadius),
-                CGPoint(x: origin.x + cos(angle + halfWidth) * outerRadius, y: origin.y + sin(angle + halfWidth) * outerRadius),
-            ])
-            lines.closeSubpath()
-        }
-        context.fill(lines, with: .color(Self.outline.opacity(0.35 * strength)))
-    }
-
     func drawImpactStar(at time: TimeInterval, in context: inout GraphicsContext) {
         let growth = min(time / 0.07, 1)
-        let size = growth * max(0, 1 - max(0, time - 0.3) / 0.3)
+        let size = growth * max(0, 1 - max(0, time - 0.14) / 0.22)
         guard size > 0 else { return }
 
         for (scale, color) in [(1.18, Self.outline), (1, Self.electric), (0.62, .white)] {
@@ -259,7 +213,7 @@ private extension ForecastLightning {
             let spikes = 13
             star.addLines((0..<spikes * 2).map { index in
                 let angle = Double(index) / Double(spikes * 2) * 2 * .pi + .random(in: -0.08...0.08, using: &random)
-                let length = index.isMultiple(of: 2) ? Double.random(in: 62...118, using: &random) : 34
+                let length = index.isMultiple(of: 2) ? Double.random(in: 30...54, using: &random) : 18
                 return CGPoint(x: origin.x + cos(angle) * length * scale * size, y: origin.y + sin(angle) * length * scale * size)
             })
             star.closeSubpath()
@@ -272,12 +226,12 @@ private extension ForecastLightning {
         var outlines = Path()
         var cores = Path()
 
-        for _ in 0..<30 {
+        for _ in 0..<14 {
             let angle = Double.random(in: .pi * 0.98...(.pi * 1.62), using: &random)
-            let speed = Double.random(in: 350...1500, using: &random)
-            let start = Double.random(in: 0...0.35, using: &random)
-            let life = Double.random(in: 0.4...0.85, using: &random)
-            let length = Double.random(in: 9...24, using: &random)
+            let speed = Double.random(in: 250...900, using: &random)
+            let start = Double.random(in: 0...0.15, using: &random)
+            let life = Double.random(in: 0.35...0.65, using: &random)
+            let length = Double.random(in: 6...14, using: &random)
             let age = time - start
             guard age > 0, age < life else { continue }
 
@@ -285,8 +239,8 @@ private extension ForecastLightning {
             let position = CGPoint(x: origin.x + cos(angle) * travelled, y: origin.y + sin(angle) * travelled + 420 * age * age)
             let direction = atan2(sin(angle) * speed * exp(-3.2 * age) + 840 * age, cos(angle) * speed * exp(-3.2 * age))
             let remaining = 1 - age / life
-            outlines.addPath(spark(at: position, direction: direction, length: length * remaining + 4, width: 7 * remaining + 2))
-            cores.addPath(spark(at: position, direction: direction, length: length * remaining, width: 4 * remaining))
+            outlines.addPath(spark(at: position, direction: direction, length: length * remaining + 4, width: 5 * remaining + 1.5))
+            cores.addPath(spark(at: position, direction: direction, length: length * remaining, width: 3 * remaining))
         }
         context.fill(outlines, with: .color(Self.outline))
         context.fill(cores, with: .color(.white))
@@ -304,24 +258,5 @@ private extension ForecastLightning {
         ])
         path.closeSubpath()
         return path
-    }
-}
-
-/// Shakes the view for a moment, as if the lightning had hit it.
-struct LightningShakeModifier: ViewModifier {
-    let trigger: Date?
-
-    func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: CGSize.zero, trigger: trigger) { view, offset in
-            view.offset(offset)
-        } keyframes: { _ in
-            KeyframeTrack {
-                LinearKeyframe(CGSize(width: -7, height: 4), duration: trigger == nil ? 0.001 : 0.04)
-                LinearKeyframe(CGSize(width: 6, height: -5), duration: trigger == nil ? 0.001 : 0.05)
-                LinearKeyframe(CGSize(width: -4, height: -2), duration: trigger == nil ? 0.001 : 0.05)
-                LinearKeyframe(CGSize(width: 3, height: 2), duration: trigger == nil ? 0.001 : 0.05)
-                LinearKeyframe(.zero, duration: trigger == nil ? 0.001 : 0.06)
-            }
-        }
     }
 }

@@ -904,14 +904,31 @@ private struct ForecastButton: View {
     let isOn: Bool
     let action: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var textColor: Color {
+        if isOn {
+            return .white
+        }
+        return colorScheme == .dark ? Color(red: 0.56, green: 0.76, blue: 1) : ForecastPalette.accent
+    }
+
+    private var backgroundOpacity: Double {
+        if isOn {
+            return 1
+        }
+        // A weak blue can't be seen on black.
+        return colorScheme == .dark ? 0.38 : 0.12
+    }
+
     var body: some View {
         Button(action: action) {
             Text("AI Forecast".localized())
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(isOn ? .white : ForecastPalette.accent)
+                .foregroundStyle(textColor)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(ForecastPalette.accent.opacity(isOn ? 1 : 0.12), in: Capsule())
+                .background(ForecastPalette.accent.opacity(backgroundOpacity), in: Capsule())
                 // Easier to hit than it looks.
                 .contentShape(Rectangle().inset(by: -10))
         }

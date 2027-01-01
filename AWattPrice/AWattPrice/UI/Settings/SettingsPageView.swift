@@ -357,17 +357,12 @@ private struct DataSourcesView: View {
         ),
         Source(
             name: "Bundesnetzagentur | SMARD.de",
-            content: "Generation and demand for the AI forecast (CC BY 4.0)".localized(),
+            content: "Past generation and demand to train the AI forecast (CC BY 4.0)".localized(),
             url: "https://www.smard.de"
         ),
         Source(
-            name: "ECMWF",
-            content: "Weather forecasts for the AI forecast (CC BY 4.0)".localized(),
-            url: "https://www.ecmwf.int"
-        ),
-        Source(
             name: "Weather data by Open-Meteo.com",
-            content: "Provides the forecasts of ECMWF (CC BY 4.0)".localized(),
+            content: "Weather forecasts of the European weather centre ECMWF for the AI forecast (CC BY 4.0)".localized(),
             url: "https://open-meteo.com"
         ),
     ]

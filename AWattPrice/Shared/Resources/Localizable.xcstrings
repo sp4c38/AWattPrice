@@ -2010,23 +2010,6 @@
         }
       }
     },
-    "Generation and demand for the AI forecast (CC BY 4.0)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erzeugung und Verbrauch für die KI-Vorhersage (CC BY 4.0)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Generation and demand for the AI forecast (CC BY 4.0)"
-          }
-        }
-      }
-    },
     "Generation mix" : {
       "comment" : "Accessibility label",
       "extractionState" : "stale",
@@ -3737,6 +3720,23 @@
         }
       }
     },
+    "Past generation and demand to train the AI forecast (CC BY 4.0)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bisherige Erzeugung und Verbrauch zum Trainieren der KI-Vorhersage (CC BY 4.0)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Past generation and demand to train the AI forecast (CC BY 4.0)"
+          }
+        }
+      }
+    },
     "Percentage Add-on" : {
       "comment" : "Localized custom view text",
       "extractionState" : "stale",
@@ -4462,23 +4462,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pro products could not be loaded. Please try again in a moment."
-          }
-        }
-      }
-    },
-    "Provides the forecasts of ECMWF (CC BY 4.0)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellt die Vorhersagen des ECMWF bereit (CC BY 4.0)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Provides the forecasts of ECMWF (CC BY 4.0)"
           }
         }
       }
@@ -5905,19 +5888,19 @@
         }
       }
     },
-    "Weather forecasts for the AI forecast (CC BY 4.0)" : {
+    "Weather forecasts of the European weather centre ECMWF for the AI forecast (CC BY 4.0)" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wettervorhersagen für die KI-Vorhersage (CC BY 4.0)"
+            "value" : "Wettervorhersagen des europäischen Wetterzentrums ECMWF für die KI-Vorhersage (CC BY 4.0)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weather forecasts for the AI forecast (CC BY 4.0)"
+            "value" : "Weather forecasts of the European weather centre ECMWF for the AI forecast (CC BY 4.0)"
           }
         }
       }

@@ -1,0 +1,109 @@
+import tempfile
+import time
+import unittest
+
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+import pandas as pd
+
+from box import Box
+from fastapi.testclient import TestClient
+
+from awattprice import api
+from awattprice_forecast import storage
+
+try:
+    from awattprice_forecast import features
+    from awattprice_forecast import places
+    from awattprice_forecast import service
+    from awattprice_forecast.model import PriceModel
+except (ImportError, OSError):  # the packages for the forecast are optional
+    features = None
+
+
+def forecast(end_offset: int) -> dict:
+    end = int(time.time()) + end_offset
+    return {"area": "AT", "resolution": "PT60M", "prices": [{"start_timestamp": end - 3600, "end_timestamp": end, "marketprice": 81.25}]}
+
+
+class ForecastEndpointTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.config = Box({"paths": {"data_dir": Path(folder.name)}})
+        patcher = patch.object(api, "config", self.config)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.client = TestClient(api.app)
+
+    def test_returns_the_stored_forecast(self):
+        storage.store(self.config, "AT", forecast(7200))
+        response = self.client.get("/prices/AT/forecast")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["prices"][0]["marketprice"], 81.25)
+
+    def test_missing_outdated_and_unknown_are_not_found(self):
+        self.assertEqual(self.client.get("/prices/AT/forecast").status_code, 404)
+        storage.store(self.config, "AT", forecast(-60))
+        self.assertEqual(self.client.get("/prices/AT/forecast").status_code, 404)
+        self.assertEqual(self.client.get("/prices/NOWHERE/forecast").status_code, 404)
+
+
+@unittest.skipIf(features is None, "needs the packages for the forecast")
+class ForecastInputTests(unittest.TestCase):
+    """Uses invented data in which wind makes the price fall."""
+
+    @classmethod
+    def setUpClass(cls):
+        random = np.random.default_rng(1)
+        times = pd.date_range("2025-01-01", "2025-08-11 21:00", freq="3h", tz="UTC")
+        raw = {}
+        wind = 5 + 3 * np.sin(np.arange(len(times)) / 17) + random.normal(0, 0.5, len(times))
+        daylight = np.clip(np.sin((times.hour - 5) / 24 * 2 * np.pi), 0, None) * 500
+        for place in places.ALL:
+            raw |= {f"u|{place}": wind, f"v|{place}": wind * 0.2, f"sun|{place}": daylight, f"temp|{place}": 10 + wind * 0}
+        cls.weather = features.hourly_weather(pd.DataFrame(raw, index=times).astype(float))
+        hours = cls.weather.index
+        turbine, sun = cls.weather.wind_hannover.to_numpy(float), cls.weather.sun_hannover.to_numpy(float)
+        load = 50 + 8 * np.sin((hours.hour - 8) / 24 * 2 * np.pi)
+        cls.real = {
+            key: pd.DataFrame({"wind": turbine * 40 * size, "solar": sun / 15 * size, "load": load * size}, index=hours) for key, size in (("de", 1), ("at", 0.1))
+        }
+        residual = sum(real.load - real.wind - real.solar for real in cls.real.values())
+        cls.price = (20 + 2 * residual + random.normal(0, 2, len(hours))).rename("price")
+        cls.months = pd.date_range("2025-04-01", "2025-08-01", freq="MS", tz="UTC")
+        cls.day = pd.Timestamp("2025-08-10")
+        cls.before = hours < cls.day.tz_localize(features.TIMEZONE)
+
+    def table(self, price, real, weather=None):
+        shared = features.shared_inputs(self.weather if weather is None else weather, real, self.months)
+        tables = [features.area_table(shared, price * factor, area, forecast_day=self.day) for area, factor in (("DE", 1), ("AT", 1.1))]
+        table = features.add_neighbours(pd.concat(tables, ignore_index=True))
+        return table[table.area == "DE"]
+
+    def test_inputs_of_a_day_dont_use_anything_later(self):
+        full = self.table(self.price, self.real)
+        known = self.table(self.price[self.before], {key: real[self.before] for key, real in self.real.items()})
+        full, known = (table[table.day == self.day].drop(columns=["price", "time", "area"]).reset_index(drop=True) for table in (full, known))
+        self.assertEqual(len(known), 24)
+        pd.testing.assert_frame_equal(full, known)
+
+    def test_compares_with_the_price_of_the_neighbours_on_the_day_before(self):
+        table = self.table(self.price, self.real)
+        np.testing.assert_allclose(table.price_1_AT, table.price_1 * 0.1, rtol=1e-3, atol=1e-2)
+        self.assertTrue(table.price_1_HU.isna().all())
+
+    def test_model_beats_the_price_of_the_day_before(self):
+        table = self.table(self.price, self.real)
+        old, new = table[table.day < self.day], table[table.day == self.day]
+        predicted = PriceModel(["DE", "AT"], jobs=2, seeds=1).fit(old).predict(new)
+        self.assertLess(np.abs(predicted - new.price).mean(), np.abs(new.price_1 - new.price).mean())
+
+    def test_next_day_follows_the_last_price(self):
+        self.assertEqual(service.next_day(self.price[self.before]), self.day)
+
+
+if __name__ == "__main__":
+    unittest.main()

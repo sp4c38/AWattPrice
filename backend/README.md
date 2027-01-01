@@ -62,6 +62,23 @@ one-month safety margin.
 
 Generation mix endpoint compatibility is documented in [docs/generation-mix-data-flow.md](docs/generation-mix-data-flow.md).
 
+## Price Forecast
+
+`awattprice_forecast.service` predicts the day-ahead prices of the first day without published prices. It writes one file per
+market area to `data/forecast/`, and `GET /prices/{area_key}/forecast` returns it, or 404 if there is none or it is outdated.
+It has its own container, so that training can't slow down the API.
+
+- Weather forecasts are loaded every 3 hours, generation and demand once a day.
+- One model for all areas is trained once a week with all data since March 2024, which takes a few minutes.
+- A new prediction is made as soon as there are new prices or a new weather forecast.
+
+Both data sources need no key, but their license (CC BY 4.0) requires that the app names them:
+
+- Weather: ECMWF IFS from the [Open-Meteo open data archive](https://github.com/open-meteo/open-data)
+- Generation and demand of Germany and Austria: Bundesnetzagentur, [SMARD.de](https://www.smard.de)
+
+The packages are optional: `uv sync --extra forecast`. Without them, the tests of the model are skipped.
+
 ## Maintenance Checks
 
 Check which configured ENTSO-E price zones currently expose price data:

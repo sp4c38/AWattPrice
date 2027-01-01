@@ -309,7 +309,7 @@ set -euo pipefail
 cd "$COMPOSE_ROOT"
 AWATTPRICE_IMAGE="$IMAGE" \
 AWATTPRICE_HOST_ROOT="$HOST_ROOT" \
-$REMOTE_COMPOSE --profile worker up -d --force-recreate notifications data-refresher
+$REMOTE_COMPOSE --profile worker up -d --force-recreate notifications data-refresher forecast
 REMOTE
 
 step "Waiting ${SETTLE_SECONDS}s for Docker worker churn to settle"

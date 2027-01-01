@@ -17,6 +17,7 @@ from awattprice import generation_mix
 from awattprice import notification_profiles
 from awattprice import prices
 from awattprice import price_statistics
+from awattprice_forecast import storage as forecast_storage
 from awattprice_notifications import rules as notification_defaults
 from awattprice_notifications import payloads as notification_payloads
 from awattprice_notifications import prices as notification_prices
@@ -74,6 +75,21 @@ async def get_area_prices(area_key: str):
     response_price_data = prices.parse_to_response_data(price_data)
 
     return response_price_data
+
+
+@logger.catch
+@app.get("/prices/{area_key}/forecast")
+def get_area_price_forecast(area_key: str):
+    """Get the predicted prices for the day after the last published prices."""
+    try:
+        normalized_area_key = defaults.normalize_market_area_key(area_key)
+    except KeyError:
+        raise HTTPException(404)
+
+    forecast = forecast_storage.load(config, normalized_area_key)
+    if forecast is None:
+        raise HTTPException(404)
+    return forecast
 
 
 @logger.catch

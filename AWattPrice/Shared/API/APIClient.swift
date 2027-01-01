@@ -101,6 +101,20 @@ class APIClient {
         return ResponseRequest(urlRequest: urlRequest, decoder: decoder)
     }
 
+    static func createEnergyPriceForecastRequest(marketArea: MarketArea) -> ResponseRequest<EnergyData> {
+        let requestURL = APIClient.apiURL
+            .appendingPathComponent("prices", isDirectory: true)
+            .appendingPathComponent(marketArea.key, isDirectory: true)
+            .appendingPathComponent("forecast")
+        let urlRequest = URLRequest(
+            url: requestURL,
+            cachePolicy: .reloadIgnoringLocalAndRemoteCacheData,
+            timeoutInterval: 30
+        )
+        let decoder = EnergyData.jsonDecoder()
+        return ResponseRequest(urlRequest: urlRequest, decoder: decoder)
+    }
+
     static func createPriceStatisticsRequest(
         marketArea: MarketArea,
         body: PriceStatisticsRequestBody

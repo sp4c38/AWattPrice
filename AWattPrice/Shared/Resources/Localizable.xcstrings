@@ -1959,6 +1959,23 @@
         }
       }
     },
+    "Forecast" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorhersage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast"
+          }
+        }
+      }
+    },
     "Fossil" : {
       "comment" : "Generation mix category",
       "localizations" : {

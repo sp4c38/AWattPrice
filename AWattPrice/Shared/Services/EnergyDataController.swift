@@ -142,6 +142,11 @@ struct EnergyData: Decodable {
         let request = APIClient.createEnergyPriceHistoryRequest(marketArea: marketArea, date: date)
         return try await APIClient().request(to: request)
     }
+
+    static func downloadForecast(marketArea: MarketArea) async throws -> EnergyData {
+        let request = APIClient.createEnergyPriceForecastRequest(marketArea: marketArea)
+        return try await APIClient().request(to: request)
+    }
 }
 
 struct PriceStatisticsRequestBody: Encodable {
@@ -608,6 +613,8 @@ class EnergyDataService: ObservableObject {
     
     @Published var downloadState: DownloadState = .idle
     @Published var energyData: EnergyData? = nil
+    /// Predicted prices for the time after the last published price. Not every market area has them.
+    @Published var forecastData: EnergyData? = nil
     @Published var generationMixData: GenerationMixData? = nil
       @Published var generationMixDownloadState: GenerationMixDownloadState = .idle
       @Published var generationMixHistoryData: GenerationMixHistoryData? = nil
@@ -628,6 +635,7 @@ class EnergyDataService: ObservableObject {
 
         if energyData?.area != requestedMarketAreaKey {
             energyData = nil
+            forecastData = nil
             generationMixData = nil
             generationMixHistoryData = nil
         }
@@ -661,6 +669,14 @@ class EnergyDataService: ObservableObject {
                     AWattPriceWidgetTimelines.reloadAll()
                     print("Energy data download completed.")
                     self.downloadState = .finished(time: Date())
+                }
+
+                // A missing forecast isn't an error, the app then just doesn't offer it.
+                let forecastData = try? await EnergyData.downloadForecast(marketArea: pricingConfiguration.marketArea)
+                if Task.isCancelled == false {
+                    await MainActor.run {
+                        self.forecastData = forecastData
+                    }
                 }
 
                 do {

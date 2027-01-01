@@ -25,6 +25,7 @@ enum PricesLayout {
 private enum PricesDataMode: String, CaseIterable, Identifiable {
     case current
     case history
+    case forecast
 
     var id: String { rawValue }
 
@@ -34,6 +35,8 @@ private enum PricesDataMode: String, CaseIterable, Identifiable {
             return "Current".localized()
         case .history:
             return "History".localized()
+        case .forecast:
+            return "Forecast".localized()
         }
     }
 }
@@ -172,6 +175,8 @@ struct PricesView: View {
             } else {
                 energyData = historyData
             }
+        case .forecast:
+            return forecastPrices
         }
 
         guard let energyData else { return [] }
@@ -201,6 +206,25 @@ struct PricesView: View {
             rawVisiblePrices,
             with: pricingConfigurationWithoutFees
         )
+    }
+
+    /// The predicted prices following the last published price.
+    private var forecastPrices: [EnergyPricePoint] {
+        guard
+            let forecastData = energyDataService.forecastData,
+            let lastPublishedTime = energyDataService.energyData?.prices.map(\.endTime).max()
+        else { return [] }
+
+        return EnergyData.adjustedPrices(
+            forecastData.prices
+                .filter { $0.startTime >= lastPublishedTime }
+                .sorted { $0.startTime < $1.startTime },
+            with: temporarilyShowsPricesWithoutFees ? pricingConfigurationWithoutFees : pricingConfiguration
+        )
+    }
+
+    private var hasForecast: Bool {
+        forecastPrices.isEmpty == false
     }
 
     private var todayEnergyData: EnergyData? {
@@ -268,6 +292,10 @@ struct PricesView: View {
 
                     if hasVisiblePriceData {
                         graph
+
+                        if hasForecast, dataMode != .history {
+                            forecastButton
+                        }
                     } else if dataMode == .history {
                         historyUnavailableView
                     } else {
@@ -278,6 +306,7 @@ struct PricesView: View {
                 }
             }
             .animation(.easeInOut, value: hasVisiblePriceData)
+            .animation(.easeInOut, value: hasForecast)
             .appScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -287,6 +316,10 @@ struct PricesView: View {
         }
         .onChange(of: proSupporterStore.hasPro) { _, hasPro in
             guard hasPro == false, dataMode == .history else { return }
+            resetToCurrentPrices()
+        }
+        .onChange(of: hasForecast) { _, hasForecast in
+            guard hasForecast == false, dataMode == .forecast else { return }
             resetToCurrentPrices()
         }
         .onChange(of: scenePhase) { _, newPhase in
@@ -307,7 +340,8 @@ struct PricesView: View {
             prices: visiblePrices,
             displayInterval: effectiveDisplayInterval,
             allowsHourlyExpansion: hasFifteenMinutePriceIntervals,
-            enlargesHourlyPricesOnInteraction: enlargeHourlyPricesOnInteraction
+            enlargesHourlyPricesOnInteraction: enlargeHourlyPricesOnInteraction,
+            showsForecast: dataMode == .forecast
         )
             .padding(.leading, PricesLayout.graphLeadingPadding)
             .padding(.trailing, PricesLayout.graphTrailingPadding)
@@ -321,11 +355,14 @@ struct PricesView: View {
 
     private var statusRow: some View {
         HStack {
-            if dataMode == .current {
+            switch dataMode {
+            case .current:
                 currentControls
                     .padding(.leading, 2)
-            } else {
+            case .history:
                 historyControls
+            case .forecast:
+                forecastControls
             }
             
             Spacer(minLength: 8)
@@ -389,6 +426,48 @@ struct PricesView: View {
         .font(.fCaption)
         .fixedSize(horizontal: true, vertical: false)
         .animation(.snappy(duration: 0.25), value: selectedHistoryDateTitle)
+    }
+
+    private var forecastControls: some View {
+        Button(action: resetToCurrentPrices) {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left")
+                    .fontWeight(.semibold)
+                    .frame(width: 28, height: 34)
+                    .padding(.vertical, -2)
+
+                Text(forecastDateTitle)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.blue)
+        .font(.fCaption)
+    }
+
+    private var forecastDateTitle: String {
+        guard let firstPrice = forecastPrices.first else { return "Forecast".localized() }
+        let date = PriceHistoryDateOptions.title(for: firstPrice.startTime, marketArea: pricingConfiguration.marketArea)
+        return "\("Forecast".localized()) · \(date)"
+    }
+
+    private var forecastButton: some View {
+        HStack {
+            Spacer()
+
+            ForecastButton(isOn: dataMode == .forecast) {
+                if dataMode == .forecast {
+                    resetToCurrentPrices()
+                } else {
+                    showForecast()
+                }
+            }
+        }
+        .padding(.trailing, PricesLayout.graphTrailingPadding)
+        .padding(.bottom, PricesLayout.graphBottomPadding)
+        .transition(.opacity)
     }
 
     private func historyDayButton(
@@ -547,7 +626,7 @@ struct PricesView: View {
                 statusOverride: "Prices up to date · Tap for more".localized()
             )
             .layoutPriority(-1)
-        case .history:
+        case .history, .forecast:
             EmptyView()
         }
     }
@@ -771,7 +850,25 @@ struct PricesView: View {
         }
     }
 
+    private func showForecast() {
+        temporarilyShowsPricesWithoutFees = false
+        dataMode = .forecast
+    }
+
     private func changeDay(by dayOffset: Int) {
+        // The forecast is the day after the upcoming prices.
+        if dataMode == .current, dayOffset > 0, hasForecast {
+            showForecast()
+            UISelectionFeedbackGenerator().selectionChanged()
+            return
+        }
+        if dataMode == .forecast {
+            guard dayOffset < 0 else { return }
+            resetToCurrentPrices()
+            UISelectionFeedbackGenerator().selectionChanged()
+            return
+        }
+
         // Pulling down is a common gesture to refresh, so that it must not open the paywall.
         guard proSupporterStore.hasPro else { return }
 
@@ -785,6 +882,8 @@ struct PricesView: View {
                 to: selectedHistoryDate,
                 marketArea: pricingConfiguration.marketArea
             ))
+        case .forecast:
+            return
         }
         UISelectionFeedbackGenerator().selectionChanged()
     }
@@ -805,6 +904,32 @@ struct PricesView: View {
         historyDownloadFailed = false
         historyData = nil
         dataMode = .current
+    }
+}
+
+private struct ForecastButton: View {
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: "sparkles")
+                    .symbolEffect(.bounce, options: .speed(0.8), value: isOn)
+
+                Text("Forecast".localized())
+            }
+            .font(.fCaption.weight(.semibold))
+            .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(EnergyPriceGraphPalette.forecastGradient))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glassEffect(isOn ? .regular.tint(EnergyPriceGraphPalette.forecastAccent).interactive() : .regular.interactive(), in: .capsule)
+        .animation(.smooth(duration: 0.35), value: isOn)
+        .sensoryFeedback(.impact(weight: .light), trigger: isOn)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -868,6 +993,13 @@ private enum PriceHistoryDateOptions {
             calendar.isDate(date, inSameDayAs: yesterday)
         {
             return "Yesterday".localized()
+        }
+
+        if
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date())),
+            calendar.isDate(date, inSameDayAs: tomorrow)
+        {
+            return "Tomorrow".localized()
         }
 
         let formatter = DateFormatter()

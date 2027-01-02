@@ -56,20 +56,28 @@ private struct PriceIntervalKey: Hashable {
     let endTime: Date
 }
 
-/// Dragging down shows the previous day and dragging up the next one.
+/// Dragging down from the top shows the previous day, and dragging up from the bottom the next one.
 private struct DayDragGesture: UIGestureRecognizerRepresentable {
+    enum Direction: CGFloat {
+        case up = -1
+        case down = 1
+    }
+
     private static let requiredDistance: CGFloat = 36
 
+    let direction: Direction
     /// Drags that start further down are left to the view.
     var maximumStartY: CGFloat?
-    let onDrag: (_ dayOffset: Int) -> Void
+    let onDrag: () -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        let direction: Direction
         let converter: CoordinateSpaceConverter
         var maximumStartY: CGFloat?
         var hasChangedDay = false
 
-        init(converter: CoordinateSpaceConverter) {
+        init(direction: Direction, converter: CoordinateSpaceConverter) {
+            self.direction = direction
             self.converter = converter
         }
 
@@ -82,7 +90,7 @@ private struct DayDragGesture: UIGestureRecognizerRepresentable {
             guard let recognizer = gestureRecognizer as? UIPanGestureRecognizer else { return false }
 
             let velocity = recognizer.velocity(in: recognizer.view)
-            return abs(velocity.y) > abs(velocity.x)
+            return velocity.y * direction.rawValue > abs(velocity.x)
         }
 
         func gestureRecognizer(
@@ -95,7 +103,7 @@ private struct DayDragGesture: UIGestureRecognizerRepresentable {
     }
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator(converter: converter)
+        Coordinator(direction: direction, converter: converter)
     }
 
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
@@ -115,10 +123,10 @@ private struct DayDragGesture: UIGestureRecognizerRepresentable {
         case .began:
             context.coordinator.hasChangedDay = false
         case .changed:
-            let distance = recognizer.translation(in: recognizer.view).y
-            guard context.coordinator.hasChangedDay == false, abs(distance) >= Self.requiredDistance else { return }
+            let distance = recognizer.translation(in: recognizer.view).y * direction.rawValue
+            guard context.coordinator.hasChangedDay == false, distance >= Self.requiredDistance else { return }
             context.coordinator.hasChangedDay = true
-            onDrag(distance > 0 ? -1 : 1)
+            onDrag()
         default:
             break
         }
@@ -313,6 +321,7 @@ struct PricesView: View {
             .animation(.easeInOut, value: hasVisiblePriceData)
             .animation(.easeInOut, value: hasForecast)
             .appScreenBackground()
+            .overlay(alignment: .bottom) { nextDayDragArea }
             .overlayPreferenceValue(ForecastLightningAnchorsKey.self) { anchors in
                 GeometryReader { geometry in
                     if let button = anchors.button, let graph = anchors.graph, let lightningDate {
@@ -371,9 +380,23 @@ struct PricesView: View {
             .padding(.bottom, PricesLayout.graphBottomPadding)
             .padding(.top, PricesLayout.graphTopPadding)
             .gesture(DayDragGesture(
+                direction: .down,
                 maximumStartY: PricesLayout.graphTopPadding + EnergyPriceGraph.headerHeight,
-                onDrag: changeDay
+                onDrag: { changeDay(by: -1) }
             ))
+    }
+
+    /// The space below the graph, next to the tab bar. Only past days have a next one.
+    @ViewBuilder
+    private var nextDayDragArea: some View {
+        if dataMode == .history {
+            Color.clear
+                .contentShape(Rectangle())
+                .ignoresSafeArea(edges: .bottom)
+                .gesture(DayDragGesture(direction: .up) { changeDay(by: 1) })
+                .frame(height: PricesLayout.graphBottomPadding)
+                .accessibilityHidden(true)
+        }
     }
 
     private var forecastAnimation: Animation {
@@ -440,7 +463,7 @@ struct PricesView: View {
         .padding(.top, PricesLayout.statusTopPadding)
         .padding(.bottom, PricesLayout.statusBottomPadding)
         .contentShape(Rectangle())
-        .gesture(DayDragGesture(onDrag: changeDay))
+        .gesture(DayDragGesture(direction: .down) { changeDay(by: -1) })
         .alert("", isPresented: $showsDisplayIntervalInfo) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -491,6 +514,8 @@ struct PricesView: View {
                 .padding(.leading, PricesLayout.graphLeadingPadding + PricesLayout.axisLabelSideInset)
                 .padding(.trailing, PricesLayout.graphTrailingPadding)
                 .padding(.bottom, PricesLayout.statusBottomPadding)
+                .contentShape(Rectangle())
+                .gesture(DayDragGesture(direction: .down) { changeDay(by: -1) })
         }
     }
 

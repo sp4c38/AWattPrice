@@ -30,6 +30,8 @@ If individual intervals are still missing after Sequence 1 step-curve expansion,
 
 The refresher keeps treating incomplete or fallback data as replaceable. If ENTSO-E later publishes the missing Sequence 1 price, that real price replaces the fallback point in the cache.
 
+ENTSO-E publishes the Ukrainian prices in hryvnia. The refresher converts them to euros before storing them, with the official rate of the National Bank of Ukraine from the day before the delivery. Prices stored in hryvnia earlier are converted once when the refresher starts.
+
 Current prices and the long-term archive are stored in `/etc/awattprice/data/prices.sqlite`. Existing price pickle files are neither read nor written. Notification profiles and notification progress files remain unchanged.
 
 ## Automatic Price History Archive

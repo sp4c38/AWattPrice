@@ -16,6 +16,7 @@ from awattprice import defaults
 from awattprice import price_database
 from awattprice import price_statistics
 from awattprice import prices
+from awattprice_refresher import currency
 from awattprice_refresher import prices as price_refresher
 
 
@@ -103,7 +104,7 @@ async def fill_missing_days(
             xml = await price_refresher.download_data(area, config, day_start, day_end)
             if xml is None:
                 raise RuntimeError("ENTSO-E returned no price data.")
-            data = price_refresher.parse_downloaded_data(area, xml, now=end)
+            data = await currency.convert_to_euro(price_refresher.parse_downloaded_data(area, xml, now=end), config)
             if not prices.has_complete_price_points(data, day_start, day_end):
                 raise RuntimeError("Downloaded intervals do not continuously cover the requested day.")
         except Exception as exc:
@@ -149,7 +150,7 @@ async def backfill_area(
                 try:
                     xml = await price_refresher.download_data(area, config, period_start, period_end)
                     if xml is not None:
-                        data = price_refresher.parse_downloaded_data(area, xml, now=end)
+                        data = await currency.convert_to_euro(price_refresher.parse_downloaded_data(area, xml, now=end), config)
                         monthly_data_is_complete = prices.has_complete_price_points(
                             data,
                             period_start,

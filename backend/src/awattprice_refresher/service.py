@@ -25,6 +25,7 @@ from awattprice import prices
 from awattprice import utils
 from awattprice.market_areas import MarketArea
 from awattprice_notifications import cronitor
+from awattprice_refresher import currency
 from awattprice_refresher import generation_mix as generation_mix_refresher
 from awattprice_refresher import price_history_backfill
 from awattprice_refresher import prices as prices_refresher
@@ -427,6 +428,10 @@ async def run_forever(config: Config):
     if not monitoring_enabled and getattr(config.cronitor, "environment", None) != "local":
         cronitor.require_configured(config, monitor_key, service_name="cache refresher")
     state = load_state(config)
+    try:
+        await currency.convert_stored_prices(config)
+    except Exception as exc:
+        logger.exception(f"Couldn't convert the stored hryvnia prices: {exc}.")
     archive_task = asyncio.create_task(maintain_price_archive(config))
     while True:
         series = str(uuid.uuid4())

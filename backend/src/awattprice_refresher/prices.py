@@ -31,6 +31,7 @@ from awattprice.market_areas import MarketArea
 from awattprice.utils import ExtendedFileLock
 from awattprice.utils import acquire_file_lock_immediate
 from awattprice.utils import log_attempts
+from awattprice_refresher import currency
 
 
 def get_matching_time_series(root: ET.Element, area: MarketArea) -> list[ET.Element]:
@@ -462,7 +463,7 @@ async def refresh_current_prices(
                 await update_last_update_time(area_key, config)
             except Exception as exc:
                 logger.exception(f"Couldn't write last update time: {exc}.")
-            new_data = parse_downloaded_data(area, downloaded_data)
+            new_data = await currency.convert_to_euro(parse_downloaded_data(area, downloaded_data), config)
             if not check_data_new(stored_data, new_data, area):
                 return None
             await prices.store_data(new_data, area_key, config)
@@ -513,4 +514,4 @@ async def download_history_prices(area_key: str, day: date, config: Config) -> O
     if downloaded_data is None:
         return None
 
-    return parse_downloaded_data(area, downloaded_data)
+    return await currency.convert_to_euro(parse_downloaded_data(area, downloaded_data), config)

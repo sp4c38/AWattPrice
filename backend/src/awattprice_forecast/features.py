@@ -17,8 +17,10 @@ FIRST_HOUR = pd.Timestamp("2024-03-04", tz="UTC")
 # Generation and demand are published several days late.
 GENERATION_DELAY = pd.Timedelta(days=5)
 ONE_DAY = pd.Timedelta(days=1)
+# So many days before a forecast are needed to see what the cost curve got wrong lately.
+MISS_DAYS = 9
 # The prices of these areas say the most about the next day in the others.
-PRICE_NEIGHBOURS = ["DE", "AT", "HU", "SI", "CZ", "FR"]
+PRICE_NEIGHBOURS = ["DE-LU", "AT", "HU", "SI", "CZ", "FR", "ES", "IT-North", "GR", "RO", "PL", "LT", "FI", "SE3", "NO2"]
 EASTER = {2023: "04-09", 2024: "03-31", 2025: "04-20", 2026: "04-05", 2027: "03-28", 2028: "04-16", 2029: "04-01", 2030: "04-21", 2031: "04-13", 2032: "03-28"}
 
 
@@ -123,16 +125,16 @@ def estimate_generation(weather: pd.DataFrame, real: pd.DataFrame, names, months
     return out.assign(residual=out.load - out.wind - out.solar)
 
 
-def cost_curve(table: pd.DataFrame, days: int, hour_width=None, width=0.35) -> np.ndarray:
+def cost_curve(table: pd.DataFrame, days: int, hour_width=None, width=0.35, first_day=None) -> np.ndarray:
     """The price the last `days` days suggest for the expected residual load.
 
     It is a locally weighted line through the recent pairs of residual load and price. With `hour_width`, similar times
-    of the day count more.
+    of the day count more. Days before `first_day` are left out.
     """
     result = np.full(len(table), np.nan)
     day, hour, residual, price = (table[name].to_numpy() for name in ("day", "h", "residual", "price"))
 
-    for today in np.unique(day):
+    for today in np.unique(day if first_day is None else day[day >= np.datetime64(first_day)]):
         now = day == today
         past = (day < today) & (day >= today - np.timedelta64(days, "D")) & ~np.isnan(price) & ~np.isnan(residual)
         if past.sum() < 24 * min(days, 7) * 0.7:
@@ -202,9 +204,27 @@ def shared_inputs(weather: pd.DataFrame, real: dict, months) -> pd.DataFrame:
     return table
 
 
-def area_table(shared: pd.DataFrame, price: pd.Series, area: str, forecast_day=None) -> pd.DataFrame:
-    """Adds the inputs from the prices of one market area. Rows without a price are only kept for `forecast_day`."""
-    table = shared.join(price.rename("price"))
+def local_weather(weather: pd.DataFrame, day: pd.Series, area: str) -> pd.DataFrame:
+    """The weather within a market area and in the region around it, also compared to the days before."""
+    out = {}
+    for tag, names in places.AREAS[area]._asdict().items():
+        for kind in ("wind", "sun", "temp"):
+            values = weather[[f"{kind}_{place}" for place in names]].mean(axis=1)
+            daily = values.groupby(day).mean()
+            out[f"{tag}_{kind}"] = values
+            out[f"{tag}_{kind}_day"] = day.map(daily)
+            out[f"{tag}_{kind}_day_change"] = day.map(daily - daily.shift(1))
+            out[f"{tag}_{kind}_day_week"] = day.map(daily - daily.rolling(7, min_periods=5).mean().shift(1))
+    return pd.DataFrame(out)
+
+
+def area_table(shared: pd.DataFrame, weather: pd.DataFrame, price: pd.Series, area: str, forecast=None) -> pd.DataFrame:
+    """Adds the inputs from the prices and the weather of one market area.
+
+    :param forecast: The hours to predict. Without them, all hours with a price are returned. With them, only these
+        hours are needed, so the older ones are left out to save time.
+    """
+    table = shared.join(price.rename("price")).join(local_weather(weather.loc[shared.index], shared.day, area))
     look = DayLookup(table)
     prices = _grid(table, "price")
     week = prices.rolling(7, min_periods=6)
@@ -217,10 +237,11 @@ def area_table(shared: pd.DataFrame, price: pd.Series, area: str, forecast_day=N
     table["level"] = look.whole_day(prices.mean(axis=1).rolling(7, min_periods=6).mean(), 1)
     table["spread"] = look.whole_day(prices.std(axis=1).rolling(7, min_periods=6).mean(), 1)
 
+    first_day = None if forecast is None else table.day[forecast[0]] - MISS_DAYS * ONE_DAY
     for days in (5, 10, 28):
-        table[f"curve_{days}"] = cost_curve(table, days)
+        table[f"curve_{days}"] = cost_curve(table, days, first_day=first_day)
     for days in (10, 28):
-        table[f"curve_hour_{days}"] = cost_curve(table, days, hour_width=3, width=0.5)
+        table[f"curve_hour_{days}"] = cost_curve(table, days, hour_width=3, width=0.5, first_day=first_day)
     table["base"] = table[["curve_10", "curve_hour_10"]].mean(axis=1)
 
     # What the curve got wrong during the last days shows what it doesn't know, like plants that are out of order.
@@ -232,20 +253,28 @@ def area_table(shared: pd.DataFrame, price: pd.Series, area: str, forecast_day=N
     table["miss_late"] = look.whole_day(miss[[18, 19, 20, 21, 22, 23]].mean(axis=1), 1)
 
     complete = table[["level", "spread", "price_1", "base", "curve_28", "residual"]].notna().all(axis=1)
-    wanted = table.price.notna() | (table.day == forecast_day)
+    wanted = table.price.notna() if forecast is None else table.index.isin(forecast)
     table = table[complete & wanted]
     # Half the memory, and still far more exact than the data.
-    small = {name: "float32" for name in table.select_dtypes("float64") if name not in ("price", "base")}
+    small = {name: "float32" for name in table.select_dtypes("number") if name not in ("h", "price", "base")}
     return table.astype(small).assign(area=area).rename_axis("time").reset_index()
 
 
-def add_neighbours(table: pd.DataFrame) -> pd.DataFrame:
-    """Adds what the other areas paid on the day before, compared to the area itself. Needs the rows of all areas."""
-    rows = pd.MultiIndex.from_arrays([table.day, table.h])
-    new = {}
-    for name in ("price_1", "day1_mean", "miss_day"):
-        grid = table.pivot_table(index=["day", "h"], columns="area", values=name).reindex(columns=PRICE_NEIGHBOURS).reindex(rows)
-        own = 0 if name == "miss_day" else table[name].to_numpy()
-        for area in PRICE_NEIGHBOURS:
-            new[f"{name}_{area}"] = (grid[area].to_numpy() - own).astype("float32")
-    return table.assign(**new)
+def add_neighbours(tables: list[pd.DataFrame]) -> list[pd.DataFrame]:
+    """Adds what the other areas paid on the day before, compared to the area itself.
+
+    Needs the tables of all areas, and replaces them in the list one by one, so that they aren't in the memory twice.
+    """
+    names = ("price_1", "day1_mean", "miss_day")
+    neighbours = [table[["area", "day", "h", *names]] for table in tables if table.area.iloc[0] in PRICE_NEIGHBOURS]
+    grids = {name: pd.concat(neighbours).pivot_table(index=["day", "h"], columns="area", values=name).reindex(columns=PRICE_NEIGHBOURS) for name in names}
+    for position, table in enumerate(tables):
+        rows = pd.MultiIndex.from_arrays([table.day, table.h])
+        new = {}
+        for name, grid in grids.items():
+            values = grid.reindex(rows)
+            own = 0 if name == "miss_day" else table[name].to_numpy()
+            for area in PRICE_NEIGHBOURS:
+                new[f"{name}_{area}"] = (values[area].to_numpy() - own).astype("float32")
+        tables[position] = pd.concat([table, pd.DataFrame(new, index=table.index)], axis=1)
+    return tables

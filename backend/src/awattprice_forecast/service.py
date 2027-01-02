@@ -15,17 +15,14 @@ from loguru import logger
 from awattprice import configurator
 from awattprice import price_database
 from awattprice_forecast import features
+from awattprice_forecast import places
 from awattprice_forecast import sources
 from awattprice_forecast import storage
 from awattprice_forecast.model import PriceModel
 
 SERVICE_NAME = "awattprice-forecast"
 
-# The names the model uses for the market areas of the app.
-AREAS = {
-    "DE-LU": "DE", "AT": "AT", "FR": "FR", "NL": "NL", "BE": "BE", "CZ": "CZ", "CH": "CH", "PL": "PL", "DK1": "DK1", "DK2": "DK2",
-    "HU": "HU", "SI": "SI",
-}
+AREAS = list(places.AREAS)
 CHECK_INTERVAL_SECONDS = 5 * 60
 # New prices are only published together with their forecast, so they have to be noticed quickly.
 NEW_PRICES_INTERVAL_SECONDS = 5
@@ -38,7 +35,7 @@ TRAINING_HOUR = 3
 # Looking back further than this isn't needed to predict, only to train.
 PREDICTION_DAYS = 50
 PREDICTION_MONTHS = 3
-MODEL_VERSION = 3
+MODEL_VERSION = 4
 
 
 def _now() -> pd.Timestamp:
@@ -54,12 +51,19 @@ def load_prices(config: Config, area_key: str) -> pd.Series:
     points = pd.Series([float(row["marketprice"]) for row in rows], pd.to_datetime([row["start_timestamp"] for row in rows], unit="s", utc=True))
     hourly = points.groupby(points.index.floor("h")).mean()
     day = hourly.index.tz_convert(features.TIMEZONE).normalize()
-    return hourly[hourly.groupby(day).transform("size").to_numpy() >= 23]
+    # The clock change takes one hour, and days in Ukraine end one hour earlier than the last day here.
+    return hourly[hourly.groupby(day).transform("size").to_numpy() >= 22]
 
 
-def next_day(prices: pd.Series) -> pd.Timestamp:
-    """The local day after the last day with published prices."""
-    return prices.index[-1].tz_convert(features.TIMEZONE).normalize().tz_localize(None) + features.ONE_DAY
+def next_hours(prices: pd.Series) -> pd.DatetimeIndex:
+    """The hours of the day that follows the last published price. This is where the app continues."""
+    start = prices.index[-1] + pd.Timedelta(hours=1)
+    end = start.tz_convert(features.TIMEZONE) + pd.DateOffset(days=1)
+    return pd.date_range(start, end.tz_convert("UTC"), freq="h", inclusive="left")
+
+
+def _local_day(hour: pd.Timestamp) -> pd.Timestamp:
+    return hour.tz_convert(features.TIMEZONE).normalize().tz_localize(None)
 
 
 def _months(weather: pd.DataFrame, until: pd.Timestamp) -> pd.DatetimeIndex:
@@ -75,7 +79,7 @@ class Forecaster:
         self.weather: Optional[pd.DataFrame] = None
         self.generation: Optional[dict[str, pd.DataFrame]] = None
         self.weather_time = self.generation_time = None
-        self.predicted_days: dict[str, pd.Timestamp] = {}
+        self.predicted_starts: dict[str, pd.Timestamp] = {}
         self.predicted_weather_time = None
 
     @property
@@ -112,13 +116,12 @@ class Forecaster:
 
     def train(self, prices: dict[str, pd.Series]) -> PriceModel:
         started = time.monotonic()
-        last_day = max(next_day(series) for series in prices.values()) - features.ONE_DAY
+        last_day = max(_local_day(series.index[-1]) for series in prices.values())
         weather = self._weather_until(last_day)
         shared = features.shared_inputs(weather, self.generation, _months(weather, last_day))
-        table = features.add_neighbours(
-            pd.concat([features.area_table(shared, series, AREAS[key]) for key, series in prices.items()], ignore_index=True)
-        )
-        model = PriceModel(list(AREAS.values()), jobs=self.jobs).fit(table)
+        tables = features.add_neighbours([features.area_table(shared, weather, series, key) for key, series in prices.items()])
+        hours = sum(map(len, tables))
+        model = PriceModel(AREAS, jobs=self.jobs).fit(tables)
         temporary = self._model_path.with_suffix(".tmp")
         with temporary.open("wb") as file:
             pickle.dump(model, file)
@@ -126,26 +129,30 @@ class Forecaster:
         for path in self.folder.glob("model-*.pickle"):
             if path != self._model_path:
                 path.unlink()
-        logger.info(f"Trained with {len(table)} hours in {time.monotonic() - started:.0f} seconds.")
+        logger.info(f"Trained with {hours} hours of {len(prices)} areas in {time.monotonic() - started:.0f} seconds.")
         return model
 
     def predict(self, model: PriceModel, prices: dict[str, pd.Series]) -> None:
         """Predict all areas at once, because each one also depends on the latest prices of its neighbours."""
-        last_day = max(next_day(series) for series in prices.values())
+        started = time.monotonic()
+        hours = {key: next_hours(series) for key, series in prices.items()}
+        last_day = max(_local_day(wanted[-1]) for wanted in hours.values())
         weather = self._weather_until(last_day)
         shared = features.shared_inputs(weather, self.generation, _months(weather, last_day)[-PREDICTION_MONTHS:])
         shared = shared[shared.day >= last_day - pd.Timedelta(days=PREDICTION_DAYS)]
 
-        days = {key: next_day(series) for key, series in prices.items()}
-        all_areas = features.add_neighbours(
-            pd.concat([features.area_table(shared, series, AREAS[key], forecast_day=days[key]) for key, series in prices.items()], ignore_index=True)
-        )
-
-        for key, day in days.items():
-            table = all_areas[(all_areas.area == AREAS[key]) & (all_areas.day == day)]
-            if table.empty or table.residual.isna().any():
-                logger.warning(f"Not enough data to predict {key} on {day.date()}.")
+        tables = []
+        for key, series in prices.items():
+            table = None
+            if hours[key][0] >= shared.index[0]:
+                table = features.area_table(shared, weather, series, key, forecast=hours[key])
+            if table is None or len(table) < len(hours[key]):
+                logger.warning(f"Not enough data to predict {key} from {hours[key][0]} on.")
                 continue
+            tables.append(table)
+
+        for table in features.add_neighbours(tables):
+            key = table.area.iloc[0]
             storage.store(self.config, key, {
                 "area": key,
                 "resolution": "PT60M",
@@ -155,8 +162,8 @@ class Forecaster:
                     for start, price in zip(table.time, model.predict(table))
                 ],
             })
-        self.predicted_days, self.predicted_weather_time = days, self.weather_time
-        logger.info(f"Predicted {len(prices)} areas.")
+        self.predicted_starts, self.predicted_weather_time = {key: wanted[0] for key, wanted in hours.items()}, self.weather_time
+        logger.info(f"Predicted {len(tables)} areas in {time.monotonic() - started:.1f} seconds.")
 
     def _load_all_prices(self) -> dict[str, pd.Series]:
         prices = {key: load_prices(self.config, key) for key in AREAS}
@@ -173,8 +180,8 @@ class Forecaster:
             logger.info("There are no archived prices yet.")
             return
 
-        days = {key: next_day(series) for key, series in prices.items()}
-        if self.weather is None or days == self.predicted_days:
+        starts = {key: next_hours(series)[0] for key, series in prices.items()}
+        if self.weather is None or starts == self.predicted_starts:
             # Otherwise new prices are waiting for their forecast. Then the weather can be loaded afterwards.
             self._update_sources()
         if self.training_due(_now()):
@@ -185,7 +192,7 @@ class Forecaster:
         model = self._load_model()
         if model is None:
             return
-        if (days, self.weather_time) != (self.predicted_days, self.predicted_weather_time):
+        if (starts, self.weather_time) != (self.predicted_starts, self.predicted_weather_time):
             self.predict(model, prices)
 
     def price_update_times(self) -> dict[str, int]:

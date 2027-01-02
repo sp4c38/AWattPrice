@@ -26,6 +26,7 @@ try:
     from awattprice_forecast import features
     from awattprice_forecast import places
     from awattprice_forecast import service
+    from awattprice_forecast import sources
     from awattprice_forecast.model import PriceModel
 except (ImportError, OSError):  # the packages for the forecast are optional
     features = None
@@ -155,16 +156,16 @@ class ForecastInputTests(unittest.TestCase):
         cls.months = pd.date_range("2025-04-01", "2025-08-01", freq="MS", tz="UTC")
         cls.day = pd.Timestamp("2025-08-10")
         cls.before = hours < cls.day.tz_localize(features.TIMEZONE)
+        cls.tomorrow = service.next_hours(cls.price[cls.before])
 
-    def table(self, price, real, weather=None):
-        shared = features.shared_inputs(self.weather if weather is None else weather, real, self.months)
-        tables = [features.area_table(shared, price * factor, area, forecast_day=self.day) for area, factor in (("DE", 1), ("AT", 1.1))]
-        table = features.add_neighbours(pd.concat(tables, ignore_index=True))
-        return table[table.area == "DE"]
+    def table(self, price, real, forecast=None):
+        shared = features.shared_inputs(self.weather, real, self.months)
+        tables = [features.area_table(shared, self.weather, price * factor, area, forecast) for area, factor in (("DE-LU", 1), ("AT", 1.1))]
+        return features.add_neighbours(tables)[0]
 
     def test_inputs_of_a_day_dont_use_anything_later(self):
         full = self.table(self.price, self.real)
-        known = self.table(self.price[self.before], {key: real[self.before] for key, real in self.real.items()})
+        known = self.table(self.price[self.before], {key: real[self.before] for key, real in self.real.items()}, self.tomorrow)
         full, known = (table[table.day == self.day].drop(columns=["price", "time", "area"]).reset_index(drop=True) for table in (full, known))
         self.assertEqual(len(known), 24)
         pd.testing.assert_frame_equal(full, known)
@@ -177,11 +178,45 @@ class ForecastInputTests(unittest.TestCase):
     def test_model_beats_the_price_of_the_day_before(self):
         table = self.table(self.price, self.real)
         old, new = table[table.day < self.day], table[table.day == self.day]
-        predicted = PriceModel(["DE", "AT"], jobs=2, seeds=1).fit(old).predict(new)
+        predicted = PriceModel(["DE-LU", "AT"], jobs=2, seeds=1).fit([old]).predict(new)
         self.assertLess(np.abs(predicted - new.price).mean(), np.abs(new.price_1 - new.price).mean())
 
-    def test_next_day_follows_the_last_price(self):
-        self.assertEqual(service.next_day(self.price[self.before]), self.day)
+    def test_forecast_follows_the_last_price(self):
+        midnight = self.day.tz_localize(features.TIMEZONE)
+        self.assertEqual((self.tomorrow[0], len(self.tomorrow)), (midnight, 24))
+        # In Ukraine the day ends one hour earlier.
+        hours = service.next_hours(self.price[self.before][:-1])
+        self.assertEqual((hours[0], len(hours)), (midnight - pd.Timedelta(hours=1), 24))
+        table = self.table(self.price[self.before][:-1], self.real, hours)
+        self.assertEqual(list(table.time), list(hours))
+
+    def test_forecast_has_as_many_hours_as_the_day(self):
+        for day, count in (("2026-03-29", 23), ("2026-10-25", 25)):
+            last = pd.Timestamp(day, tz=features.TIMEZONE).tz_convert("UTC") - pd.Timedelta(hours=1)
+            self.assertEqual(len(service.next_hours(pd.Series([1.0], [last]))), count)
+
+    def test_every_supported_area_has_places_that_exist(self):
+        self.assertEqual(set(places.AREAS), set(defaults.supported_market_area_keys))
+        self.assertLessEqual(set(features.PRICE_NEIGHBOURS), set(places.AREAS))
+        for area in places.AREAS.values():
+            self.assertTrue(area.own and area.around)
+            self.assertLessEqual({*area.own, *area.around}, set(places.ALL))
+
+    def test_weather_of_new_places_is_added_to_the_stored_one(self):
+        times = pd.date_range("2026-01-01", periods=4, freq="3h", tz="UTC")
+        asked = []
+
+        def download(wanted, first_file):
+            asked.append((sorted(wanted), first_file))
+            return pd.DataFrame({f"temp|{name}": 1.0 for name in wanted}, index=times)
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(sources, "_download_weather", download), patch.object(places, "ALL", {"old": (1, 1), "new": (2, 2)}):
+            path = Path(folder) / "weather.pickle"
+            pd.DataFrame({"temp|old": 0.0}, index=times).to_pickle(path)
+            self.assertEqual(sources.update_weather(path)["temp|new"].tolist(), [1.0] * 4)
+            sources.update_weather(path)
+        self.assertEqual([wanted for wanted, _ in asked], [["new"], ["new", "old"], ["new", "old"]])
+        self.assertEqual(asked[0][1], sources.WEATHER_FIRST_FILE)
 
     def test_trains_at_once_without_a_model_and_otherwise_only_at_night(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -210,7 +245,7 @@ class ForecastInputTests(unittest.TestCase):
 
             def predict(_model, prices):
                 calls.append(sorted(prices))
-                forecaster.predicted_days = {key: service.next_day(series) for key, series in prices.items()}
+                forecaster.predicted_starts = {key: service.next_hours(series)[0] for key, series in prices.items()}
                 forecaster.predicted_weather_time = forecaster.weather_time
 
             def update_sources():

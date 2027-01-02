@@ -925,16 +925,7 @@ struct EnergyPriceGraph: View {
     }
 
     private var selectionAnimation: Animation {
-        switch displayInterval {
-        case .fifteenMinutes:
-            return .spring(response: 0.26, dampingFraction: 0.88, blendDuration: 0.06)
-        case .sixtyMinutes:
-            guard allowsHourlyExpansion else {
-                return .easeOut(duration: 0.12)
-            }
-
-            return .spring(response: 0.26, dampingFraction: 0.88, blendDuration: 0.06)
-        }
+        .spring(response: 0.26, dampingFraction: 0.88, blendDuration: 0.06)
     }
 
 

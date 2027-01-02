@@ -362,7 +362,8 @@ struct PricesView: View {
             prices: visiblePrices,
             displayInterval: effectiveDisplayInterval,
             allowsHourlyExpansion: hasFifteenMinutePriceIntervals,
-            enlargesHourlyPricesOnInteraction: enlargeHourlyPricesOnInteraction
+            // Without 15-minute prices, there is nothing else to show for a touched hour.
+            enlargesHourlyPricesOnInteraction: enlargeHourlyPricesOnInteraction || hasFifteenMinutePriceIntervals == false
         )
             .padding(.leading, PricesLayout.graphLeadingPadding)
             .padding(.trailing, PricesLayout.graphTrailingPadding)

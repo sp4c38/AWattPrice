@@ -222,15 +222,16 @@ class NotificationSettingViewModel: ObservableObject {
     }
 
     func showExample(for ruleType: NotificationRuleType) async {
-        guard canRequestExample(for: ruleType), exampleLoadingRule == nil else { return }
+        guard exampleLoadingRule == nil else { return }
 
         exampleLoadingRule = ruleType
 
         do {
-            let response = try await notificationService.notificationExample(
+            // Without a price there is nothing the server could compare with, so the example with sample data is shown.
+            let response = hasThreshold(for: ruleType) ? try await notificationService.notificationExample(
                 for: ruleType,
                 notificationConfiguration: notificationConfiguration(forExample: ruleType)
-            )
+            ) : nil
 
             if let response, try await notificationService.presentNotificationExample(response) {
                 sentExampleRule = ruleType
@@ -284,7 +285,7 @@ class NotificationSettingViewModel: ObservableObject {
         }
     }
 
-    func canRequestExample(for ruleType: NotificationRuleType) -> Bool {
+    private func hasThreshold(for ruleType: NotificationRuleType) -> Bool {
         switch ruleType {
         case .priceBelow:
             return draft.priceBelowThreshold.doubleValue != nil
@@ -342,7 +343,6 @@ private struct NotificationRuleCard<Content: View>: View {
     let ruleType: NotificationRuleType
     let exampleLoadingRule: NotificationRuleType?
     let sentExampleRule: NotificationRuleType?
-    let canShowExample: Bool
     let onExample: () -> Void
     @Binding var isEnabled: Bool
     @ViewBuilder let content: Content
@@ -401,8 +401,7 @@ private struct NotificationRuleCard<Content: View>: View {
                         .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .disabled(exampleLoadingRule == ruleType || canShowExample == false)
-                    .opacity(canShowExample ? 1 : 0.45)
+                    .disabled(exampleLoadingRule == ruleType)
 
                     Toggle(title.localized(), isOn: animatedIsEnabled)
                         .labelsHidden()
@@ -575,7 +574,6 @@ struct NotificationSettingView: View {
                             ruleType: .priceBelow,
                             exampleLoadingRule: viewModel.exampleLoadingRule,
                             sentExampleRule: viewModel.sentExampleRule,
-                            canShowExample: viewModel.canRequestExample(for: .priceBelow),
                             onExample: { Task { await viewModel.showExample(for: .priceBelow) } },
                             isEnabled: $viewModel.draft.priceBelowEnabled
                         ) {
@@ -597,7 +595,6 @@ struct NotificationSettingView: View {
                             ruleType: .priceAbove,
                             exampleLoadingRule: viewModel.exampleLoadingRule,
                             sentExampleRule: viewModel.sentExampleRule,
-                            canShowExample: viewModel.canRequestExample(for: .priceAbove),
                             onExample: { Task { await viewModel.showExample(for: .priceAbove) } },
                             isEnabled: $viewModel.draft.priceAboveEnabled
                         ) {
@@ -619,7 +616,6 @@ struct NotificationSettingView: View {
                             ruleType: .dailySummary,
                             exampleLoadingRule: viewModel.exampleLoadingRule,
                             sentExampleRule: viewModel.sentExampleRule,
-                            canShowExample: viewModel.canRequestExample(for: .dailySummary),
                             onExample: { Task { await viewModel.showExample(for: .dailySummary) } },
                             isEnabled: $viewModel.draft.dailySummaryEnabled
                         ) {

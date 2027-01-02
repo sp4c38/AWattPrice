@@ -297,6 +297,7 @@ struct PricesView: View {
             VStack(spacing: 0) {
                 if dataMode == .history || hasVisiblePriceData {
                     statusRow
+                    marketTimeZoneNote
 
                     if hasVisiblePriceData {
                         graphWithForecast
@@ -469,6 +470,28 @@ struct PricesView: View {
         }
         .foregroundStyle(.secondary)
         .padding(.leading, PricesLayout.statusIndicatorWidth / 2)
+    }
+
+    /// Explains the times if the clock at the prices' location differs from the one of the device.
+    @ViewBuilder
+    private var marketTimeZoneNote: some View {
+        let marketArea = pricingConfiguration.marketArea
+        let now = Date()
+
+        if
+            let marketTimeZone = TimeZone(identifier: marketArea.timezone),
+            marketTimeZone.secondsFromGMT(for: now) != TimeZone.current.secondsFromGMT(for: now)
+        {
+            let country = Locale.current.localizedString(forRegionCode: marketArea.countryCode) ?? marketArea.displayName
+
+            Text(String(format: "Times in local time (%@)".localized(), country))
+                .font(.system(size: 12, design: .rounded))
+                .foregroundStyle(.blue)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, PricesLayout.graphLeadingPadding + PricesLayout.axisLabelSideInset)
+                .padding(.trailing, PricesLayout.graphTrailingPadding)
+                .padding(.bottom, PricesLayout.statusBottomPadding)
+        }
     }
 
     private var currentControls: some View {
